@@ -70,7 +70,7 @@ Longest waits: room 8 s, ws 4 s, p2p about 10 s when nobody else is there (`crea
 * On the hosted page the **whole** state is sent again on every change. Keep it under about 700 bytes there.
 * Everything from others is checked for size and type, but not for sense: check your own fields. Names: `textContent` only.
 
-**Host**: whoever has been in the queue longest. Gone for more than 3.5 s, away, or a reloaded page: the next one takes over
+**Host**: whoever has been in the queue longest. Gone for more than 3.5 s (8 s when the browsers talk directly), away, or a reloaded page: the next one takes over
 and keeps it, the old host does not come back as host. On the `host` event the old host's last state is still in `net.peers`,
 so the new one can carry on from it. With the server everybody agrees at once. In the hosted room and p2p, players may disagree
 for up to about 2.5 s after somebody's line broke, so always follow the state of *your* `net.hostId`, and stop hosting as soon

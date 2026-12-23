@@ -1,13 +1,14 @@
 // What every transport shares: my state, everybody's state, the events, and who is host. Transports only move data; they
 // call the functions returned here and set core.wire = { send(patch), meta(): my facts changed, close(polite) }.
 //
-// The host is the player who has been in the queue longest. Losing the connection for more than HOST_GRACE, or looking at
+// The host is the player who has been in the queue longest. Losing the connection for more than HOST_GRACE (P2P_GRACE between browsers), or looking at
 // another window (their other game started!), costs the place in the queue: the next one takes over and stays host.
 import { MAX_STATE, MAX_KEYS, validKey, isObject, plain, sound, same, bytes, cleanName } from './limits.js';
 import { REASONS } from './reasons.js';
 import { stamp } from './meta.js';
 
 export const HOST_GRACE = 3500;   // ms without a word from the host before the next in line takes over
+export const P2P_GRACE = 8000;    // the same between browsers. More, because there silence often only means that a slow computer is loading a new scene
 export const QUIET = 3000;        // ms of silence before a player counts as offline
 export const HOLD = 20000;        // ms an offline player is kept: a reload or a router restart changes nothing
 
@@ -15,7 +16,7 @@ const EVENTS = ['join', 'leave', 'state', 'status', 'host', 'peer'];
 const earlier = (q1, id1, q2, id2) => q1 < q2 || (q1 === q2 && id1 < id2);
 
 /** @param o {kind, code, id, name, listens: true if net has to notice silent players itself, quiet: after how many ms, now} */
-export function createCore({ kind, code, id, name = '', listens = false, quiet = QUIET, now = () => performance.now() }) {
+export function createCore({ kind, code, id, name = '', listens = false, quiet = QUIET, grace = kind === 'p2p' ? P2P_GRACE : HOST_GRACE, now = () => performance.now() }) {
   const handlers = Object.fromEntries(EVENTS.map(e => [e, new Set()])), boot = stamp();   // boot tells a reloaded player from one who only lost the line
   const me = { id, me: true, state: {}, joined: 0, online: true, away: false, _q: 0 };
   const peers = new Map([[id, me]]);
@@ -80,7 +81,7 @@ export function createCore({ kind, code, id, name = '', listens = false, quiet =
     const t = now(); let best = null, rank = 9;
     for (const p of peers.values()) {
       if (!p._q) continue;
-      const r = !p.online && t - p._lost >= HOST_GRACE ? 2 : p.away ? 1 : 0;
+      const r = !p.online && t - p._lost >= grace ? 2 : p.away ? 1 : 0;
       if (r < rank || (r === rank && earlier(p._q, p.id, best._q, best.id))) { best = p; rank = r; }
     }
     setHost(best ? best.id : null);
@@ -152,7 +153,7 @@ export function createCore({ kind, code, id, name = '', listens = false, quiet =
   /** A sign of life. */
   function heard(pid) {
     const p = peers.get(pid); if (!p || p === me) return;
-    if (!p.online && listens) { if (now() - p._lost > HOST_GRACE) { p._q = 0; p._fresh = 1; } setFacts(p, { online: true }, false); elect(); }
+    if (!p.online && listens) { if (now() - p._lost > grace) { p._q = 0; p._fresh = 1; } setFacts(p, { online: true }, false); elect(); }
     p._seen = now();
   }
 
@@ -167,7 +168,7 @@ export function createCore({ kind, code, id, name = '', listens = false, quiet =
     if (ended || !net.connected) return;
     if (gap > 2000) {                                  // this page was asleep or busy: the others were not silent, I did not listen
       for (const p of peers.values()) if (p !== me) { p._seen += gap; if (!p.online) { p._lost += gap; p._until += gap; } }
-      if (listens && gap > HOST_GRACE) requeue();
+      if (listens && gap > grace) requeue();
     }
     for (const p of [...peers.values()]) {
       if (p === me) continue;

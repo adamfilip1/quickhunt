@@ -20,11 +20,25 @@ const seeded = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s 
 export async function createGulag({ renderer, pipeline, audio = null, quality = 'high', loadAnimal }) {
   let arena = null, rage = null, arenaP = null, rageP = null, mode = null, job = 0, dead = false; const cam = new THREE.PerspectiveCamera(72, 16 / 9, 0.03, 60), size = new THREE.Vector2(), V = new THREE.Vector3(), podium = new Set();
   const play = (n, o) => { try { audio?.play?.(n, o); } catch { /* sound is optional */ } }, call = (f, ...a) => { try { f?.(...a); } catch (e) { console.error('gulag callback', e); } };
-  const getArena = () => arenaP ||= createArena({ renderer, loadAnimal, quality }).then(a => { if (dead) { a.dispose(); return a; } arena = a; a.scene.add(P.mesh, M.group, shells.group); return a; }), getRage = () => rageP ||= createRage({ renderer, audio, quality }).then(r => { rage = r; return r; });
+  /** Compile in the background, with or without my shadows. */
+  const compile = (scene, cam, shadows = true) => { try { return (shadows ? withShadows(() => pipeline.compile(scene, cam)) : pipeline.compile(scene, cam)).catch(() => {}); } catch (e) { console.warn('gulag, compile ahead:', e); return Promise.resolve(); } };
+  const getArena = () => arenaP ||= createArena({ renderer, loadAnimal, quality, compile: pipeline.compile ? compile : null }).then(a => { if (dead) { a.dispose(); return a; } arena = a; a.scene.add(P.mesh, M.group, shells.group); return a; }).catch(e => { arenaP = null; throw e; }), getRage = () => rageP ||= createRage({ renderer, audio, quality }).then(r => { rage = r; return r; }).catch(e => { rageP = null; throw e; });   // a failed download may work the next time
   const P = new Particles(420), M = new Marks(), shells = makeShells();
   const keep = new Map(); /** One Hunter per look and corner, reused between cut-scene and duel. */
   const hunter = async (look, slot) => { const k = slot + ((look | 0) % LOOKS + LOOKS) % LOOKS; if (!keep.has(k)) { const h = new Hunter(await loadHunter(look)); if (keep.has(k)) { h.dispose(); return keep.get(k); } keep.set(k, h); } return keep.get(k); };
   let D = null; // running duel: { duel, h:{a,b}, anim, gun, cast, me, ... }
+
+  /**
+   * Prepare the graphics card for the first tantrum and the first duel: programs, textures, shadows. Without this the page freezes for seconds
+   * the first time somebody goes to the gulag, and the others believe that this player is gone. Best called in the lobby; look: my own look.
+   */
+  let warmP = null; const warm = (look = 0) => warmP ||= (async () => {
+    const [r, a] = await Promise.all([getRage(), getArena()]); await a.crowdReady; const [hA, hB] = await Promise.all([hunter(look, 'a'), hunter(look, 'b')]), gun = createRevolver(), nap = () => new Promise(ok => setTimeout(ok, 60)), tiny = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType });
+    const with2 = (scene, f, ...more) => { if (mode || dead) return null; const L = [hA.root, hB.root, ...more]; hA.root.position.set(-0.6, 0, 0); hB.root.position.set(0.6, 0, 0); for (const o of L) scene.add(o); try { return f(); } finally { for (const o of L) o.removeFromParent(); hA.root.position.set(0, 0, 0); hB.root.position.set(0, 0, 0); } };   // somebody may go to the gulag for real meanwhile: never keep the two hunters
+    const eye = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 80); eye.position.set(0, 1.5, 4.5); eye.lookAt(0, 1, 0); eye.updateMatrixWorld(true);
+    for (const [scene, ...more] of [[r.set.scene], [a.scene, gun.root]]) { await nap(); await with2(scene, () => compile(scene, eye), ...more); await nap(); with2(scene, () => { scene.traverse(o => { if (o.isMesh || o.isPoints) { o.userData.culled = o.frustumCulled; o.frustumCulled = false; } }); const tm = renderer.toneMapping, rt = renderer.getRenderTarget(); renderer.toneMapping = THREE.NoToneMapping; try { withShadows(() => { renderer.setRenderTarget(tiny); renderer.render(scene, eye); }); } finally { renderer.toneMapping = tm; renderer.setRenderTarget(rt); scene.traverse(o => { if (o.userData.culled !== undefined) { o.frustumCulled = o.userData.culled; delete o.userData.culled; } }); } }, ...more); }   // one tiny picture nobody sees: uploads what the programs need
+    tiny.dispose(); gun.dispose?.();
+  })().catch(e => { warmP = null; console.warn('gulag, warm up:', e); });
 
   // ---------------------------------------------------------------- cut-scene
   async function playRage({ a, b, gapMs = 0, seed = 1, onDone, onCue }) {
@@ -75,7 +89,7 @@ export async function createGulag({ renderer, pipeline, audio = null, quality = 
 
   const OPT = { shafts: 0, ao: 1, bloom: 1, vignette: 0.32, grain: 0.035, saturation: 1, exposure: 1, dof: null, tint: null, fade: 0, aoRadius: 0.8 }, dof = { focus: 4, aperture: 0.006 }, tint = { r: 0.5, g: 0, b: 0, a: 0 };
   /** Renders with my own shadow settings and puts the renderer back afterwards. */
-  function withShadows(f) { const s = renderer.shadowMap, e = s.enabled, t = s.type, u = s.autoUpdate; s.enabled = true; s.type = THREE.PCFSoftShadowMap; s.autoUpdate = true; try { f(); } finally { s.enabled = e; s.type = t; s.autoUpdate = u; } }
+  function withShadows(f) { const s = renderer.shadowMap, e = s.enabled, t = s.type, u = s.autoUpdate; s.enabled = true; s.type = THREE.PCFSoftShadowMap; s.autoUpdate = true; try { return f(); } finally { s.enabled = e; s.type = t; s.autoUpdate = u; } }
 
   function stop() {
     job++; mode = null; rage?.stop(); if (D?.h) { for (const s of ['a', 'b']) { const h = D.h[s]; D.gun[s].dispose(); h.hair.visible = true; h.wearHat(true); h.u.uFlash.value = 0; h.setFace('neutral'); h.root.removeFromParent(); h.root.position.set(0, 0, 0); h.root.rotation.set(0, 0, 0); } arena?.setRed(0); arena?.react('watch', 0); M.clear(); P.clear(); shells.clear(); try { audio?.ambience?.('off'); } catch { /* optional */ } } D = null;
@@ -83,7 +97,7 @@ export async function createGulag({ renderer, pipeline, audio = null, quality = 
 
   return {
     /** Load everything ahead of time (about 5 MB). Safe to call more than once. */
-    preload: () => Promise.all([getRage(), getArena()]).then(() => {}),
+    preload: () => Promise.all([getRage(), getArena()]).then(() => {}), warm,
     playRage, startDuel, stop,
     /** State array of a remote duellist (what onState / onFoeState produced on another client). */
     setRemote(s, array) { if (D?.duel) D.duel.setRemote(s, array); else if (D?.wait) D.wait.q.push([x => D.duel.setRemote(s, x), array]); },

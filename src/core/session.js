@@ -3,7 +3,7 @@
 import { connect, createRing, createClock, createBuffer, packer } from '../net/net.js';
 import { MatchHost, P } from './match.js';
 import { HostSim } from './hostsim.js';
-import { PHASE, LAG, PREY_HZ, AIM_HZ } from './config.js';
+import { PHASE, LAG, PREY_HZ, AIM_HZ, ACT } from './config.js';
 import { SPECIES } from '../animals/species.js';
 import { freshState } from '../animals/controller.js';
 
@@ -36,7 +36,7 @@ export class Session {
   /** Every frame. */
   tick(dt) {
     const net = this.net, now = this.now();
-    if (this.isHost && !this.host) { const old = this.lastM; this.host = new MatchHost({ now: () => this.now(), map: this.map, id: this.id, m: old ? JSON.parse(JSON.stringify(old)) : null, settings: this.settings }); this.sim = new HostSim({ map: this.map, host: this.host, emit: (from, type, ...d) => this.sendAs(from, type, ...d) }); const buf = new Map(); this.sim.aims = id => this.aims(buf).get(id); this.on.host?.(); }
+    if (this.isHost && !this.host) { const old = this.lastM, st = old && this.preyState(0), h = [...net.peers.values()].map(p => p.state.h).find(Boolean), resume = st ? { x: st.x, z: st.z, yaw: st.yaw, h } : null; /* a bot animal goes on where the old host left it */ this.host = new MatchHost({ now: () => this.now(), map: this.map, id: this.id, m: old ? JSON.parse(JSON.stringify(old)) : null, settings: this.settings }); this.sim = new HostSim({ map: this.map, host: this.host, resume, emit: (from, type, ...d) => this.sendAs(from, type, ...d) }); const buf = new Map(); this.sim.aims = id => this.aims(buf).get(id); this.on.host?.(); }
     else if (!this.isHost && this.host) { this.lastM = this.host.m; /* should the job come back to me, the match goes on from here */ this.host = null; this.sim = null; net.set({ m: null, b: null, w: null, t: null }); }
     if (!this.host && this.hostPeer?.state.m?.P) this.lastM = this.hostPeer.state.m;
     for (const p of net.peers.values()) for (const e of this.ring.drain(p)) { const from = typeof e[2] === 'string' ? e[2] : 0; if (from && p.id !== net.hostId && p.id !== this.id) continue; this.handle(from || p.id, e[1], e.slice(3)); }
@@ -50,8 +50,8 @@ export class Session {
     this.on.event?.(from, type, data);
   }
   runHost(dt, now) {
-    const net = this.net, h = this.host; h.sync([...net.peers.values()].filter(p => p.online !== false || p.me).map(p => ({ id: p.id, name: p.state.name || 'Hunter', look: p.state.look | 0, online: p.me || (p.online !== false) }))); h.tick();
-    const st = this.preyState(0); this.live = st; const sp = h.m.sp >= 0 ? SPECIES[h.m.sp] : null; const remote = st && sp && !this.sim.prey ? { sp, state: st, vx: Math.sin(st.yaw) * st.v, vz: Math.cos(st.yaw) * st.v, clones: (net.peers.get(this.preyOwner)?.state.c || []).map(c => ({ ...freshState(), x: c[0], z: c[1], y: this.map.heightAt(c[0], c[1]), yaw: c[2], v: c[3] })) } : null; this.sim.update(dt, remote);
+    const net = this.net, h = this.host; h.sync([...net.peers.values()].map(p => ({ id: p.id, name: p.state.name || 'Hunter', look: p.state.look | 0, online: p.me || (p.online !== false) }))); h.tick();
+    const st = this.preyState(0); this.live = st; if (h.m.ph === PHASE.HUNT && st?.act === ACT.DEAD && !h.deadAt) h.deadAt = now; /* the news of its death got lost with the old host */ const sp = h.m.sp >= 0 ? SPECIES[h.m.sp] : null; const remote = st && sp && !this.sim.prey ? { sp, state: st, vx: Math.sin(st.yaw) * st.v, vz: Math.cos(st.yaw) * st.v, clones: (net.peers.get(this.preyOwner)?.state.c || []).map(c => ({ ...freshState(), x: c[0], z: c[1], y: this.map.heightAt(c[0], c[1]), yaw: c[2], v: c[3] })) } : null; this.sim.update(dt, remote);
     if (h.dirty && now - this.mAt > 60) { h.dirty = false; this.mAt = now; net.set({ m: h.m, t: Math.round(now) }); } else if (now - this.tAt > 300) { this.tAt = now; net.set({ t: Math.round(now) }); }
     const ph = h.m.ph; if (now - this.wAt > 125) { this.wAt = now; if (ph === PHASE.HIDE || ph === PHASE.HUNT || ph === PHASE.SHOWDOWN) net.set(this.sim.publish()); else if (net.peers.get(this.id).state.b) net.set({ b: null }); }
     if (this.sim.prey) this.publishPrey(this.sim.prey.c, now);

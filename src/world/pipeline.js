@@ -78,6 +78,8 @@ export function createPipeline(renderer, { quality = 'high' } = {}) {
       const ps = P.finalPasses.filter(p => p.enabled), cw = Math.max(1, Math.round(W * PR)), ch = Math.max(1, Math.round(H * PR)); if (!ps.length) fs.render(renderer, m.final, null); else { const L = lazy('ldr', () => [0, 1].map(() => new THREE.WebGLRenderTarget(cw, ch, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }))); fs.render(renderer, m.final, L[0]); ps.forEach((p, i) => { const u = p.material.uniforms; if (u.tInput) u.tInput.value = L[i & 1].texture; if (u.uResolution) { if (u.uResolution.value?.set) u.uResolution.value.set(cw, ch); else u.uResolution.value = new THREE.Vector2(cw, ch); } if (u.uTime) u.uTime.value = time; fs.render(renderer, p.material, i === ps.length - 1 ? null : L[(i + 1) & 1]); }); }
       renderer.setRenderTarget(null); renderer.autoClear = auto; renderer.toneMapping = tm; P.info = sceneInfo;
     },
+    /** Compile everything a scene needs without freezing the page. Same target and tone mapping as render(), so render() finds the programs ready. Resolves when they are. */
+    compile(scene, camera) { if (!rt.scene) alloc(); const tm = renderer.toneMapping, was = renderer.getRenderTarget(); renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt.scene); try { return renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(was); renderer.toneMapping = tm; } },
     dispose() { free(); Object.values(m).forEach(x => x.dispose()); fs.dispose(); black.dispose(); white.dispose(); } };
   return P;
 }

@@ -55,13 +55,13 @@ function menuScene() { G.role = null; G.stage.clear(); G.menu = { wild: new Wild
 const SERVER = document.querySelector('meta[name="game-server"]')?.content || undefined; if (SERVER) fetch(SERVER.replace(/^ws/, 'http').replace(/\/ws$/, '/healthz'), { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
 async function join(kind, code, name, create) {
   G.guest = kind === 'auto' && !!code && !create;
-  ui.screen('title', { busy: true, note: '' }); G.audio.unlock(); try { const net = await connect({ kind, code, name, create, server: SERVER, onStatus: s => { if (s.state === 'connecting') ui.screen('title', { note: s.detail || '' }); } }); if (net.kind !== 'solo') { writeCode(net.code); store.set('in', { code: net.code, name, at: Date.now() }); }
+  ui.screen('title', { busy: true, note: '' }); G.audio.unlock(); try { const net = await connect({ kind, code, name, create, server: SERVER, relays: location.hostname === 'localhost' ? Q.get('relays')?.split(',') : undefined, /* tests bring their own meeting point */ onStatus: s => { if (s.state === 'connecting') ui.screen('title', { note: s.detail || '' }); } }); if (net.kind !== 'solo') { writeCode(net.code); store.set('in', { code: net.code, name, at: Date.now() }); }
     let look = 0; for (const ch of net.id) look = (look * 31 + ch.charCodeAt(0)) >>> 0; G.session = new Session({ net, map: G.map, look: look % 8, settings: G.rules || {}, on: { event: onEvent, phase: onPhase, status: s => { if (s.state === 'reconnecting') ui.toast('Connection lost, trying again', 3); lobbyUi(); }, join: p => { if (G.session?.m?.ph !== PHASE.LOBBY) ui.feed({ kind: 'player', text: `${p.state.name || 'Somebody'} joined` }); lobbyUi(); }, leave: p => { ui.feed({ kind: 'player', text: `${p.state.name || 'Somebody'} left` }); lobbyUi(); }, host: () => { if (G.session.key) ui.toast('You are running the match now', 2.5); } } }); G.input.active = false; if (kind === 'solo') G.autoStart = true; G.status = net.status; lobbyUi();
   } catch (e) { console.warn(e); title(e.message || 'Could not connect'); }
 }
 let lobbyAt = 0;
 function lobbyUi() {
-  const s = G.session, m = s?.m; if (!s || !m || m.ph !== PHASE.LOBBY) return; const link = s.net.kind === 'solo' ? undefined : location.href.split('#')[0] + '#' + s.net.code; if (G.autoStart && s.host) { G.autoStart = false; s.host.start(); return; }
+  const s = G.session, m = s?.m; if (!s || !m || m.ph !== PHASE.LOBBY) return; if (m.o?.gulag !== false) G.gulag.load(); /* there is time now */ const link = s.net.kind === 'solo' ? undefined : location.href.split('#')[0] + '#' + s.net.code; if (G.autoStart && s.host) { G.autoStart = false; s.host.start(); return; }
   ui.screen('lobby', { code: s.net.code, link, players: [...s.net.peers.values()].filter(p => p.online !== false).map(p => ({ id: p.id, name: p.state.name || 'Hunter', me: p.me, host: p.id === s.net.hostId, ready: !!p.state.ready || p.id === s.net.hostId, look: p.state.look | 0 })), settings: { ...DEFAULTS, ...m.o }, canEdit: s.isHost, mic: G.micState || 'off', netKind: s.net.kind, status: G.guest && s.net.kind === 'p2p' && s.net.peers.size < 2 ? 'nobody' : s.net.status }); }
 function leave() { G.input.active = false; G.input.release(); ui.settings(false); endRound(); G.gulag.reset(); const s = G.session; G.session = null; s?.leave(); store.set('in', null); try { history.replaceState(null, '', location.pathname + location.search); } catch { /* sandboxed */ } G.mic.stop(); G.micState = 'off'; G.micOn = false; menuScene(); title(); }
 async function testMic(onOff) { if (!onOff) { G.mic.stop(); G.micState = 'off'; G.micOn = false; } else { G.micState = await G.mic.start(); G.micOn = G.micState === 'on'; if (G.session) store.set('in', { code: G.session.net.code, name: ui.values().name, at: Date.now() }); } lobbyUi(); }
@@ -91,7 +91,7 @@ function onPhase(m, before) {
   }
   if (m.ph === PHASE.HIDE) { species(m); if (G.role === 'sniper') { if (m.o.augments && G.chosen !== m.r && G.deal) chooseAugment(G.deal[0]); G.audio.play('hideStart'); } phaseUi(); }
   if (m.ph === PHASE.HUNT) { species(m); G.audio.play('go'); G.audio.music('tension', 0.25); phaseUi(); }
-  if (m.ph === PHASE.SHOWDOWN || m.ph === PHASE.RESULT) { G.audio.music('off'); G.input.active = G.gulag.active; if (!G.gulag.active) { ui.hud(null); ui.screen(null); } if (m.K && G.shown !== m.id + ':' + m.r) { G.shown = m.id + ':' + m.r; finalCam(m.K); } if (m.ph === PHASE.RESULT && !G.finalCam) result(); }
+  if (m.ph === PHASE.SHOWDOWN || m.ph === PHASE.RESULT) { G.audio.music('off'); G.input.active = G.gulag.active; if (!G.gulag.active) { ui.hud(null); ui.screen(null); } if (m.K && G.shown !== m.id + ':' + m.r) { G.shown = m.id + ':' + m.r; finalCam(m.K); } if (m.ph === PHASE.RESULT && !G.finalCam && !G.gulag.active) result(); /* after a duel gulagplay.js shows it, when the winner has celebrated */ }
   if (m.ph === PHASE.PODIUM) { endRound(); G.gulag.reset(); G.input.release(); ui.hud(null); G.audio.music('podium', 1); const rows = [...m.P].sort((a, b) => b[P.PTS] - a[P.PTS]).map(r => ({ id: r[P.ID], name: r[P.NAME], me: r[P.ID] === s.id, total: r[P.PTS] })); ui.screen('podium', { rows, awards: (m.A || []).slice(0, 4).map(([i, id, v]) => ({ title: AWARDS[i][0], name: s.name(id), why: AWARDS[i][1] })), canRematch: s.isHost }); podium(rows); }
 }
 /** The species is known: get the animal ready, for me or against me. */
@@ -102,7 +102,7 @@ function phaseUi() {
 G.phaseUi = phaseUi;
 /** Lost the duel: watch somebody else's hunt. */
 function bench() { const s = G.session; G.role = 'bench'; G.sniper.end(); G.watch = 0; G.input.active = true; ui.hud(null); benchUi(); }
-G.bench = bench;
+G.bench = bench; G.result = () => result();
 function benchUi() { const s = G.session, c = s.m.P.filter(r => r[P.ST] === ST.HUNT); const w = c[G.watch % Math.max(1, c.length)]; G.watching = w?.[P.ID]; ui.screen('benched', { reason: 'You lost the duel in the gulag', seconds: left(), watching: w?.[P.NAME], canSwitch: c.length > 1 }); }
 
 function result() {
@@ -126,7 +126,7 @@ function onEvent(from, type, a) {
     case 'abil': { const [verb, x, z, r, sec, col] = a, y = G.map.heightAt(x, z), sp = SPECIES[m.sp]; if (verb === 'crows') { G.world.circleCrows(x, z, 5); G.audio.play('crows', { at: { x, y: y + 20, z } }); if (G.role === 'sniper') { G.sniper.heard(x, z, 0.9); if (G.crowsIn !== m.id + ':' + m.r) { G.crowsIn = m.id + ':' + m.r; ui.feed({ kind: 'wrong', text: 'Crows are circling over the animal' }); } } break; } if (verb === 'cloud') G.world.fx.cloud(x, z, { color: col || 'dust', r, seconds: sec }); if (G.role === 'sniper') G.sniper.ability(verb, x, z, col); const at = { x, y: y + 0.6, z }, snd = { burrow: 'burrowIn', herd: 'herd', shell: 'shellIn', camo: 'camo', armor: 'armor', cloud: col === 'green' ? 'cloudGreen' : 'cloudDust', quake: 'landHeavy', mud: 'splash', rage: 'burrowIn', throw: 'jump', swing: 'climb', climb: 'climb', roll: 'roll', slide: 'slide', playdead: 'bodyFall' }[verb]; if (snd) G.audio.play(snd, { at }); if (verb === 'quake') { for (let i = 0; i < 9; i++) G.world.fx.puff({ x: x + Math.sin(i * 0.7) * 1.8, y: y + 0.3, z: z + Math.cos(i * 0.7) * 1.8 }, { size: 1.4, color: [0.34, 0.28, 0.2], seconds: 1.6 }); G.world.scareBirds(x, z); G.audio.play('explosion', { at, gain: 0.6, rate: 0.55 }); } if (verb === 'mud') for (let i = 0; i < 4; i++) G.world.fx.impact({ x: x + Math.sin(i * 1.57), y: y + 0.4, z: z + Math.cos(i * 1.57) }, { x: 0, y: 1, z: 0 }, 'mud'); if (verb === 'throw' && col) G.gear.rock(x, z, col); if (['roar', 'quake', 'mud', 'throw', 'rage', 'storm', 'herd', 'dazzle', 'spit', 'fly', 'dash', 'playdead'].includes(verb) && sp) G.audio.animal(sp.voice, { at, loud: 1, pitch: 1, kind: 'ability' }); break; }
     case 'gear': G.gear.event(from, ...a); if (s.mine) G.prey.gear(a[0]); break;
     case 'wrong': if (!mine) ui.feed({ kind: 'wrong', who: s.name(from), text: 'shot one of the copies' }); break; case 'duel': G.gulag.event(from, a); break;
-    case 'dend': { const d = m.D.find(d => d[D.ID] === a[0]); if (d && a[1] !== s.id) ui.feed({ kind: 'gulag', who: s.name(a[1]), text: 'won the duel' }); break; } case 'gone': break;
+    case 'dend': case 'gone': break;
   }
 }
 

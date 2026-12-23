@@ -12,15 +12,15 @@ import { GEAR } from './gear-rules.js';
 
 export class HostSim {
   /** @param o { map, host: MatchHost, rnd, emit(fromId, type, ...data): announce a bot's action to everybody (the host hears it too) } */
-  constructor({ map, host, rnd = Math.random, emit }) { this.map = map; this.host = host; this.rnd = rnd; this.emit = emit; this.bots = new Map(); this.flying = []; this.prey = null; this.key = ''; this.clouds = []; this.acc = 0; this.shotNo = 1; this.duels = []; this.traps = []; }
+  constructor({ map, host, rnd = Math.random, emit, resume = null }) { this.resume = resume; this.map = map; this.host = host; this.rnd = rnd; this.emit = emit; this.bots = new Map(); this.flying = []; this.prey = null; this.key = ''; this.clouds = []; this.acc = 0; this.shotNo = 1; this.duels = []; this.traps = []; }
   /** Called when a phase begins (also right after taking over as host). */
   enter() {
-    const m = this.host.m, now = this.host.now(), rnd = this.rnd; if (m.ph === PHASE.PICK) { this.bots.clear(); this.flying = []; this.prey = null; this.callAt = 0; this.clouds = []; this.duels = []; this.traps = []; this.pickAt = now + 1800 + rnd() * 2500; }
+    const m = this.host.m, now = this.host.now(), rnd = this.rnd; if (m.ph === PHASE.PICK) { this.resume = null; this.bots.clear(); this.flying = []; this.prey = null; this.callAt = 0; this.clouds = []; this.duels = []; this.traps = []; this.pickAt = now + 1800 + rnd() * 2500; }
     if (m.ph === PHASE.PICK || m.ph === PHASE.HIDE || m.ph === PHASE.HUNT) for (const r of m.P) if (r[P.BOT] && r[P.ID] !== m.y && !this.bots.has(r[P.ID]) && r[P.NEST] >= 0) { if (m.o.augments && m.ph === PHASE.PICK) { const a = dealAugments(r, m.r, rnd).filter(a => !AUGMENT_BY_ID[a].active && !['curve', 'minigun', 'leadcalc', 'cardio', 'earlybird'].includes(a))[0]; if (a) this.host.event(r[P.ID], 'aug', [a]); } this.bots.set(r[P.ID], new (HostSim.Sniper || SniperBot)({ id: r[P.ID], nest: this.map.nests[r[P.NEST]], map: this.map, skill: m.o.botSkill, mods: { ...merge(r[P.AUG]), steer: 0 }, rnd })); }
     if (m.ph === PHASE.HIDE && this.isBot(m.y)) this.spawnPrey(); if (m.ph === PHASE.HUNT && this.isBot(m.y) && !this.prey) this.spawnPrey();
   }
   isBot(id) { return !!this.host.row(id)?.[P.BOT]; }
-  spawnPrey() { const m = this.host.m, sp = SPECIES[m.sp], n = m.P.filter(r => r[P.ST] === ST.HUNT).length, c = new AnimalController(sp, this.map, { snipers: n, rnd: this.rnd }); const a = this.rnd() * 6.283; c.spawn(Math.cos(a) * 5, Math.sin(a) * 5, this.rnd() * 6.283); const nests = m.P.filter(r => r[P.NEST] >= 0).map(r => this.map.nests[r[P.NEST]]); this.prey = { c, bot: new PreyBot({ ctl: c, map: this.map, nests, skill: m.o.botSkill, rnd: this.rnd }) }; }
+  spawnPrey() { const m = this.host.m, sp = SPECIES[m.sp], n = m.P.filter(r => r[P.ST] === ST.HUNT).length, c = new AnimalController(sp, this.map, { snipers: n, rnd: this.rnd }); const a = this.rnd() * 6.283; c.spawn(Math.cos(a) * 5, Math.sin(a) * 5, this.rnd() * 6.283); if (this.resume && m.ph === PHASE.HUNT) { const q = this.resume; c.spawn(q.x, q.z, q.yaw); if (q.h) { c.hp = q.h[0]; c.hpMax = q.h[1]; if (c.hp <= 0) c.die(); } } this.resume = null; const nests = m.P.filter(r => r[P.NEST] >= 0).map(r => this.map.nests[r[P.NEST]]); this.prey = { c, bot: new PreyBot({ ctl: c, map: this.map, nests, skill: m.o.botSkill, rnd: this.rnd }) }; }
 
   /** @param remote {sp, state, vx, vz, clones} the hunted player's animal as the host sees it, when a person plays it */
   update(dt, remote) {

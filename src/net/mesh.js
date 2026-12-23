@@ -9,7 +9,7 @@
 // their packets on to me (w: wanted). Those arrive as { r: whose, d: packet }. n: players whose whole state I am missing.
 import { MAX_PEERS, isObject, readJson } from './limits.js';
 import { packMeta, readMeta, validId, VERSION } from './meta.js';
-import { QUIET, HOST_GRACE, HOLD } from './core.js';
+import { QUIET, P2P_GRACE, HOLD } from './core.js';
 
 const BEAT = 1000, SOON = 90;    // ms between heartbeats, and after something important happened
 const SEND = 33;                 // ms between packets with changes
@@ -156,7 +156,7 @@ export function createMesh(core, { send, schedule = (fn, ms) => setTimeout(fn, m
   function checkLine() {
     const known = [...links.values()].filter(l => l.id), t = now();
     if (!cutAt && known.length >= 2 && !known.some(alive)) { cutAt = Math.max(...known.map(l => l.heard)); late = false; core.setConnected(false); core.status('reconnecting', 'lost'); }
-    if (cutAt && !late && t - cutAt > HOST_GRACE) { late = true; core.requeue(); }                      // the others have a new host by now
+    if (cutAt && !late && t - cutAt > P2P_GRACE) { late = true; core.requeue(); }                      // the others have a new host by now
     if (cutAt && t - cutAt > HOLD) core.status('offline', 'lost');
   }
   function reconnected() { cutAt = 0; core.setConnected(true); core.status('online'); }

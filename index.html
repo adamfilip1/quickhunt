@@ -22,6 +22,17 @@ html, body { height: 100%; margin: 0; background: #0d140f; overflow: hidden; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 </style>
+<meta name="build" content="2de06a3848">
+<script>
+// A new version is online: browsers keep files for ten minutes, so look at what this one still has, fetch what is old past its cache and start again.
+// Once per version, never in a circle. build.json (tools/preload.mjs) lists every file with the start of its SHA-1.
+(async () => { try {
+  const mine = document.querySelector('meta[name=build]').content; if (mine === 'dev' || location.hostname === 'localhost') return; const B = await (await fetch('build.json', { cache: 'no-store' })).json(), seen = JSON.parse(localStorage.getItem('fg-files') || 'null'), save = () => localStorage.setItem('fg-files', JSON.stringify(B)); if (mine === B.id && seen?.id === B.id) return;
+  const old = async f => { if (!/^(src|lib)\/|\.json$/.test(f)) return !!seen?.files && f in seen.files && seen.files[f] !== B.files[f]; const r = await fetch(f, { cache: 'only-if-cached', mode: 'same-origin' }).catch(() => null); if (!r?.ok) return false; const h = new Uint8Array(await crypto.subtle.digest('SHA-1', await r.arrayBuffer())); return [...h.slice(0, 4)].map(x => x.toString(16).padStart(2, '0')).join('') !== B.files[f]; };
+  const all = Object.keys(B.files), is = await Promise.all(all.map(old)), stale = all.filter((f, i) => is[i]); if (mine === B.id && !stale.length) { save(); return; }
+  if (sessionStorage.getItem('fg-build') === B.id) return; sessionStorage.setItem('fg-build', B.id); await Promise.all([location.pathname + location.search, ...stale].map(f => fetch(f, { cache: 'reload' }))); save(); location.reload();
+} catch { /* offline, a private window, or a copy of the game without build.json */ } })();
+</script>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
 <!-- preload -->
 <link rel="modulepreload" href="lib/three.core.js">
