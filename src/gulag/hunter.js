@@ -99,17 +99,18 @@ export class Hunter {
     return this.geometry(pos, nor, uv, bi, bw, mat, idx);
   }
   buildHair(h) {
-    const P = [], N = [], U = [], BI = [], BW = [], I = [], sk = this.skinP, ref = this.skinBase, H = [0, this.eyeY + 0.03, this.rig.rest[J.Head * 3 + 2] + 0.01]; this.hang = []; let hairFrom = 0, hairAll = 0, hairHat = 0;
+    const P = [], N = [], U = [], BI = [], BW = [], I = [], sk = this.skinP, ref = this.skinBase, H = [0, this.eyeY + 0.03, this.rig.rest[J.Head * 3 + 2] + 0.01]; this.hang = []; let hairFrom = -1, hairAll = 0, hairHat = 0;
     for (const tag of ['lash', 'beard', 'hair']) { // hair last: its draw range ends early while the hat is on
       const o = h.own[tag]; if (!o) continue; const pos = undelta(o.p, 3, o.s), uv = undelta(o.uv, 2, 1 / 4095), base = P.length / 3; let idx;
       if (o.cards) { idx = []; for (let c = 0; c < o.n / 6; c++) for (const k of [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5]) idx.push(c * 6 + k); } else idx = unindex(o.idx); const nor = new Float32Array(pos.length); smoothNormals(pos, idx, nor);
       if (tag === 'hair') { hairFrom = I.length; hairAll = idx.length; hairHat = o.hat * 3; }
       for (let i = 0; i < o.n; i++) {
-        const a = o.anchor ? o.anchor[o.cards ? i / 6 | 0 : i] : -1; P.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); U.push(uv[i * 2], uv[i * 2 + 1]); const d = new THREE.Vector3(pos[i * 3] - H[0], pos[i * 3 + 1] - H[1], pos[i * 3 + 2] - H[2]).normalize(), n = new THREE.Vector3(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); if (n.dot(d) < 0) n.negate(); n.lerp(d, tag === 'hair' ? 0.35 : 0.85); if (tag === 'beard') n.add(new THREE.Vector3(0, 0.55, 0.35)); n.normalize(); // beards catch the light from above N.push(n.x, n.y, n.z);
+        const a = o.anchor ? o.anchor[o.cards ? i / 6 | 0 : i] : -1; P.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); U.push(uv[i * 2], uv[i * 2 + 1]); const d = new THREE.Vector3(pos[i * 3] - H[0], pos[i * 3 + 1] - H[1], pos[i * 3 + 2] - H[2]).normalize(), n = new THREE.Vector3(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); if (n.dot(d) < 0) n.negate(); n.lerp(d, tag === 'hair' ? 0.35 : 0.85); if (tag === 'beard') n.add(new THREE.Vector3(0, 0.55, 0.35)); /* beards catch the light from above */ n.normalize(); N.push(n.x, n.y, n.z);
         if (a >= 0) { this.hang.push(base + i, a); for (let k = 0; k < 4; k++) { BI.push(sk.bi[a * 4 + k]); BW.push(sk.bw[a * 4 + k] / 255); } } else for (let k = 0; k < 4; k++) { BI.push(o.bi ? o.bi[i * 4 + k] : k ? 0 : o.joint); BW.push(o.bw ? o.bw[i * 4 + k] / 255 : k ? 0 : 1); }
       }
       for (const i of idx) I.push(i + base);
     }
+    if (hairFrom < 0) hairFrom = I.length; // a bald head still has lashes, and maybe a beard
     const g = this.geometry(new Float32Array(P), new Float32Array(N), new Float32Array(U), new Uint8Array(BI), new Float32Array(BW), new Float32Array(P.length / 3), new Uint32Array(I)); this.hairBase = new Float32Array(P); this.hairOn = hairFrom + (hairAll ? hairHat : 0); this.hairOff = hairFrom + hairAll; this.hair = this.skinned(g, this.mat.hair); void ref;
   }
   buildHat(p, h) {
