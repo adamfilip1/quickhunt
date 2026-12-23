@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ICE test</title><style>body{font:15px/1.5 system-ui;background:#16201a;color:#dfe8dc;margin:16px}pre{white-space:pre-wrap}</style></head><body><pre id="o">running...</pre><script type="module">
+const o = document.getElementById('o'), lines = []; const say = s => { lines.push(s); o.textContent = lines.join('\n'); };
+const gather = (name, cfg, ms = 6000) => new Promise(async done => { const t0 = performance.now(), pc = new RTCPeerConnection(cfg), out = []; const err = new Set(); pc.onicecandidate = e => { const c = e.candidate; if (c?.candidate) out.push(`${c.type}/${c.protocol}${c.address?.includes(':') ? '/v6' : ''}:${c.port}${c.relatedPort ? '<-' + c.relatedPort : ''}@${Math.round(performance.now() - t0)}ms`); }; pc.onicecandidateerror = e => err.add(`${e.errorCode} ${e.errorText}`); pc.createDataChannel('x'); await pc.setLocalDescription(await pc.createOffer()); setTimeout(() => { say(`${name}: ${out.join(', ') || 'nothing'}${err.size ? '   errors: ' + [...err].slice(0, 3).join(' | ') : ''}`); pc.close(); done(); }, ms); });
+const turn = u => ({ iceTransportPolicy: 'relay', iceServers: [{ urls: u, username: 'openrelayproject', credential: 'openrelayproject' }] });
+await Promise.all([
+  gather('no server', {}, 3000),
+  gather('stun cloudflare', { iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] }),
+  gather('stun google', { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }),
+  gather('stun cloudflare + google on one socket', { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302', 'stun:global.stun.twilio.com:3478', 'stun:stun.nextcloud.com:443'] }] }),
+  gather('open relay udp 80', turn('turn:openrelay.metered.ca:80')), gather('open relay tcp 443', turn('turn:openrelay.metered.ca:443?transport=tcp')), gather('open relay tls 443', turn('turns:openrelay.metered.ca:443?transport=tcp')),
+]);
+say('done');
+</script></body></html>
