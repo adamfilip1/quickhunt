@@ -36,12 +36,12 @@ export function createSettings(ctx) {
   const quality = choice([['auto', 'auto'], ['low', 'low'], ['medium', 'mid'], ['high', 'high'], ['ultra', 'ultra']], x => { set('quality', x); quality.set(x); }, 'Picture quality'), meter = micMeter();
   const row = (label, ...ctl) => h('div.fg-opt', null, h('span', null, label), ctl), line = (label, k) => row(label, S[k].el, S[k].out);
   const done = button('Resume', () => ctx.closeSettings(), { main: true, sfx: 'back', key: 'Esc' }), leave = button('Leave match', () => ctx.emit('leave', { from: 'match' }), { sfx: 'back' }), title = h('h2'), own = h('ul.fg-own'), ownBox = h('div', null, h('h3', null, 'Your upgrades'), own);
-  const sheet = h('div.fg-set', { role: 'dialog', 'aria-label': 'Settings' }, h('div.fg-set__head', null, title, done), ownBox,
+  const sheet = h('div.fg-set', { role: 'dialog', 'aria-label': 'Settings' }, h('div.fg-set__head', null, title, leave, done), ownBox,
     h('div', null, h('h3', null, 'Mouse'), line('Sensitivity', 'sens'), line('Through the scope', 'scopeSens'), row('Invert up and down', invert.el)),
     h('div', null, h('h3', null, 'Sound'), line('Everything', 'master'), line('Shots and animals', 'effects'), line('Music', 'music')),
     h('div', null, h('h3', null, 'Microphone'), line('Sensitivity', 'mic'), row('Right now', meter.el)),
     h('div', null, h('h3', null, 'Picture'), row('Quality', quality.el), document.fullscreenEnabled && row('Full screen', full.el)),
-    h('div', null, h('h3', null, 'Keys'), h('div.fg-keys', null, Object.entries(KEYS).map(([who, keys]) => h('div', null, h('h4', null, who), h('dl', null, keys.map(([k, what]) => [h('dt', null, k.split(' ').map(x => key(x))), h('dd', null, what)])))))), leave);
+    h('div', null, h('h3', null, 'Keys'), h('div.fg-keys', null, Object.entries(KEYS).map(([who, keys]) => h('div', null, h('h4', null, who), h('dl', null, keys.map(([k, what]) => [h('dt', null, k.split(' ').map(x => key(x))), h('dd', null, what)])))))));
   const el = h('div.fg-layer', null, h('div.fg-set__veil', { onclick: () => ctx.closeSettings() }), sheet);
   show(el, false); document.addEventListener('fullscreenchange', () => full.set(!!document.fullscreenElement));
   return { el, meter, open({ match, augments }) {

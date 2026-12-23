@@ -292,7 +292,7 @@ const CSS = `
 .fg-set { position: absolute; inset: 0 auto 0 0; width: min(560u, 100%); padding: var(--py) var(--px); display: flex; flex-direction: column; gap: 18u; overflow: auto; background: rgb(var(--pine)); pointer-events: auto; scrollbar-width: thin; scrollbar-color: var(--sage) transparent; animation: fg-sheet 180ms cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes fg-sheet { from { transform: translateX(-40u); opacity: 0; } }
 .fg-set__veil { position: absolute; inset: 0; background: rgb(var(--deep) / .5); pointer-events: auto; animation: fg-in 160ms both; }
-.fg-set__head { display: flex; align-items: center; justify-content: space-between; gap: 20u; }
+.fg-set__head { display: flex; align-items: center; gap: 12u; } .fg-set__head h2 { margin-right: auto; } .fg-set__head .fg-b { min-height: max(40px, 48u); padding: 0 15u; font-size: 22u; } .fg-set__head .fg-b:not(.is-main, :hover) { background: rgb(170 185 158 / .17); }
 .fg-set h2 { font-size: 52u; }
 .fg-set h3 { font: 700 26u/1 var(--cond); padding-bottom: 6u; }
 .fg-set .fg-opt output { min-width: 2.9em; text-align: right; font: 600 var(--t3)/1 var(--cond); font-variant-numeric: tabular-nums; }
