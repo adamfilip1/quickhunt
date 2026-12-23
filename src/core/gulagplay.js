@@ -2,6 +2,7 @@
 import { PHASE, DUEL } from './config.js';
 import { P, ST, D, FINAL_CAM } from './match.js';
 import { merge } from './augments.js';
+import { trouble } from './count.js';
 
 export class GulagPlay {
   constructor(G) { this.G = G; this.g = null; this.cur = null; this.done = new Set(); this.told = new Map(); this.loading = null; this.again = 0; }
@@ -36,7 +37,7 @@ export class GulagPlay {
     const show = cue => ui.screen('dispute', { a: a.name, b: b.name, gapMs: c.gap, cue, me: side || undefined }); show(null); this.g.playRage({ a: { name: a.name, look: a.look }, b: { name: b.name, look: b.look }, gapMs: c.gap, seed: c.seed, onCue: name => { if (c !== this.cur) return; clearInterval(c.timer); if (name === 'stare') show({ a: 'That was mine.', b: 'That was mine.' }); else if (name === 'tantrum') { let k = c.seed % 8; show(k); c.timer = setInterval(() => { if (this.cur !== c || c.phase !== 'rage') clearInterval(c.timer); else show(++k % 8); }, 1150); } else if (name === 'silence') show({ a: '...', b: '...' }); else if (name === 'trapdoor') show({ a: 'Oh.', b: 'No.' }); else if (name === 'fall' || name === 'end') show(null); }, onDone: () => { if (this.cur === c && c.phase === 'rage') this.duel(c); } })?.catch?.(e => { console.warn('gulag, tantrum:', e); if (this.cur === c && c.phase === 'rage') this.duel(c); });
   }
   /** The gulag did not open. Nobody has to wait for it. The same coin on every computer. */
-  coin(c) { const { session: s, ui } = this.G; if (this.cur !== c || c.phase === 'over') return; c.phase = 'over'; c.t = 2; c.winner = c[c.seed & 1 ? 'a' : 'b'].id; ui.toast(`The gulag is closed today. A coin says ${s.name(c.winner)}`, 3.5); if (c.side) s.send('dend', c.id, c.winner); }
+  coin(c) { const { session: s, ui } = this.G; if (this.cur !== c || c.phase === 'over') return; trouble('gulag-se-nenacetl'); c.phase = 'over'; c.t = 2; c.winner = c[c.seed & 1 ? 'a' : 'b'].id; ui.toast(`The gulag is closed today. A coin says ${s.name(c.winner)}`, 3.5); if (c.side) s.send('dend', c.id, c.winner); }
   duel(c) {
     const { session: s, ui, audio } = this.G; c.phase = 'duel'; ui.screen(null); const foe = c.side ? c[c.side === 'a' ? 'b' : 'a'] : null, me = c.side ? s.me : null, mods = merge(me?.[P.AUG]); if (c.side) this.G.input.active = true; const sideNo = c.side === 'b' ? 1 : 0;
     this.g.startDuel({ me: c.side, a: { name: c.a.name, look: c.a.look }, b: { name: c.b.name, look: c.b.look }, foeBot: foe?.bot ? s.m.o.botSkill : null, mods: { duelHp: mods.duelHp }, seed: c.seed, onState: arr => { if (c.side) s.net.set({ d: [c.id, ...arr] }); }, onFoeState: arr => { if (foe?.bot) s.net.set({ df: [c.id, ...arr] }); }, onEvent: e => { if (c.side) s.send('duel', c.id, sideNo, e); }, onResult: r => { if (this.cur !== c || c.phase !== 'duel') return; c.phase = 'over'; c.t = 3.4; c.winner = c[r.winner].id; if (c.side) s.send('dend', c.id, c.winner); } })?.catch?.(e => { console.warn('gulag, duel:', e); this.coin(c); });

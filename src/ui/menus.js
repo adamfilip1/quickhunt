@@ -63,6 +63,7 @@ const CREDITS = [
   ['Forest', 'Scanned plants, bark, ground, rocks and sky from Poly Haven, ambientCG, Filament and ez-tree, all free to use (CC0 or MIT).'],
   ['Hunters', 'People by the MakeHuman community (CC0), dressed and rigged with Ara 3D Gen (MIT). Some of their moves: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.'],
   ['Under the hood', 'three.js by its authors, trystero by Dan Motzenbecker, noble-secp256k1 by Paul Miller, ws by Einar Otto Stangvik (all MIT). Lettering: Barlow by Jeremy Tribby (OFL 1.1).'],
+  ['Statistics', 'We count visits and rounds with GoatCounter (goatcounter.com), to see whether anybody plays this and which animals are unfair. No cookies, no names, nothing about who you are.'],
 ];
 function credits(close) {
   const done = button('Back', close, { main: true, sfx: 'back' });

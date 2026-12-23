@@ -33,10 +33,12 @@ export class MatchHost {
   /** Who is here right now: [{id, name, look, online}]. Call before tick(). */
   sync(list) {
     const t = this.now(); this.players = new Map(list.map(p => [p.id, p])); for (const p of list) if (p.online !== false) this.silent.delete(p.id); else if (!this.silent.has(p.id)) this.silent.set(p.id, t); const m = this.m; if (m.ph === PHASE.LOBBY) return;
-    for (const p of list) { const r = this.row(p.id); if (!r) { if (p.online !== false) this.join(p); } else if (r[P.ST] === ST.AWAY && p.online !== false) { r[P.ST] = m.y === p.id ? ST.PREY : [ST.BENCH, ST.GULAG].includes(this.before.get(p.id)) && m.ph === PHASE.HUNT ? ST.BENCH : ST.HUNT; if (r[P.NEST] < 0 && m.y !== p.id) r[P.NEST] = this.freeNest(); this.dirty = true; } else if (r[P.NAME] !== p.name && p.name) { r[P.NAME] = p.name; this.dirty = true; } }
+    for (const p of list) { const r = this.row(p.id); if (!r) { if (p.online !== false) this.join(p); } else if (r[P.ST] === ST.AWAY && p.online !== false) { r[P.ST] = m.y === p.id ? ST.PREY : [ST.BENCH, ST.GULAG].includes(this.before.get(p.id)) && m.ph === PHASE.HUNT ? ST.BENCH : ST.HUNT; if (r[P.NEST] < 0 && m.y !== p.id) r[P.NEST] = this.freeNest(); this.dirty = true; } else if (p.name && r[P.NAME] !== p.name) { const n = this.named(p.id, p.name); if (r[P.NAME] !== n) { r[P.NAME] = n; this.dirty = true; } } }
     for (const r of m.P) if (!r[P.BOT] && r[P.ST] !== ST.AWAY) { const p = this.players.get(r[P.ID]); if (!p || (p.online === false && t - this.silent.get(p.id) > GONE)) this.leave(r); }
   }
-  join(p) { const m = this.m; if (m.P.length > MAX_SNIPERS + 5) return; m.P.push([p.id, p.name || 'Hunter', p.look | 0, 0, 0, ST.HUNT, this.freeNest(), []]); this.base[p.id] = 0; if (m.q.length) { m.q.push(p.id); m.R = m.q.length; } this.dirty = true; }
+  /** Two people called the same would be hard to tell apart: the second one gets a number. */
+  named(id, name) { const n = name || 'Hunter', taken = new Set(this.m.P.filter(r => r[P.ID] !== id).map(r => r[P.NAME])); let k = 2; if (!taken.has(n)) return n; while (taken.has(n + ' ' + k)) k++; return n + ' ' + k; }
+  join(p) { const m = this.m; if (m.P.length > MAX_SNIPERS + 5) return; m.P.push([p.id, this.named(p.id, p.name), p.look | 0, 0, 0, ST.HUNT, this.freeNest(), []]); this.base[p.id] = 0; if (m.q.length) { m.q.push(p.id); m.R = m.q.length; } this.dirty = true; }
   freeNest() { const taken = new Set(this.m.P.map(r => r[P.NEST])); for (const n of this.map.nestOrder(10, this.m.vr)) if (!taken.has(n)) return n; return this.map.nestOrder(10, this.m.vr)[Math.floor(this.rnd() * 10)]; }
   leave(r) { this.before.set(r[P.ID], r[P.ST]); r[P.ST] = ST.AWAY; r[P.NEST] = -1; this.dirty = true; const id = r[P.ID]; for (const d of this.m.D) if (!d[D.OVER] && (d[D.A] === id || d[D.B] === id)) this.duelEnd(d[D.ID], d[D.A] === id ? d[D.B] : d[D.A]); if (this.m.y === id && [PHASE.PICK, PHASE.HIDE, PHASE.HUNT].includes(this.m.ph)) this.finishHunt('left'); }
 
@@ -44,7 +46,7 @@ export class MatchHost {
   settings(o) { if (this.m.ph === PHASE.LOBBY) { this.m.o = { ...this.m.o, ...o }; this.dirty = true; } }
   start() {
     const m = this.m, o = m.o, hs = this.humans; if (!hs.length || m.ph !== PHASE.LOBBY && m.ph !== PHASE.PODIUM) return false; this.reset(); m.id = Math.floor(this.rnd() * 1e6); m.vr = 0; m.D = []; m.K = m.S = m.A = null; m.r = -1;
-    m.P = hs.slice(0, MAX_SNIPERS + 1).map(p => [p.id, p.name || 'Hunter', p.look | 0, 0, 0, ST.HUNT, -1, []]); const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    m.P = []; for (const p of hs.slice(0, MAX_SNIPERS + 1)) m.P.push([p.id, this.named(p.id, p.name), p.look | 0, 0, 0, ST.HUNT, -1, []]); const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     this.names = shuffle([...BOT_NAMES]); this.fillBots(); const ids = shuffle(hs.map(p => p.id)); m.q = []; for (let l = 0; l < o.laps; l++) { if (ids.length > 1) m.q.push(...ids); else { const b = m.P.filter(r => r[P.BOT]).map(r => r[P.ID]); m.q.push(ids[0], b[0], ids[0], b[1 % b.length]); } } m.R = m.q.length; this.nextRound(); return true;
   }
   /** Bots man the empty nests; they go as soon as friends turn up. */

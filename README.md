@@ -21,6 +21,14 @@ postup je v [`server/README.md`](server/README.md), jeho adresa pak patří do `
 
 Na vlastním počítači: `npm install --prefix server && node server/server.js`, pak <http://localhost:8080>.
 
+## Statistiky
+
+Návštěvy a odehrané hry počítá [GoatCounter](https://huntandshoot.goatcounter.com), bez cookies, jmen a kódů místností. Co se počítá, je
+v `src/core/stats.js`, jak se to posílá, je v `src/core/count.js`. Na jiné adrese než huntandshoot.eu je měření vypnuté.
+
+- `huntandshoot.eu/?ja` označí prohlížeč jako můj: vše z něj se počítá zvlášť pod `moje`. `?cizi` to zase vypne.
+- `huntandshoot.eu/?ref=tiktok` je odkaz pro jedno místo: ve statistikách je vidět, kolik lidí odtud přišlo.
+
 ## Kde co je
 
 `src/core/config.js` čísla a pravidla, `src/animals/species.js` zvířata a schopnosti, `src/core/augments.js` augmenty,
