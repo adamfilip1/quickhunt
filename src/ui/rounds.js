@@ -62,7 +62,7 @@ export function pickAugment(ctx) {
   let sig = '', tier = '';
   return { ...c, get done() { return c.done; }, update(n) {
     d = n; c.update(n); const best = Math.max(0, ...(d.options || []).map(id => AUGMENT_BY_ID[id]?.tier || 0)), key2 = (d.options || []).join(); if (key2 !== tier) { tier = key2; if (best) ctx.sfx(['', 'tierSilver', 'tierGold', 'tierPrismatic'][best]); }
-    show(strip, d.species?.length); text(who, d.prey ? `${d.prey} will be one of these` : 'It will be one of these');
+    show(strip, d.species?.length); text(who, d.many > 1 ? `${d.prey} will be some of these` : d.prey ? `${d.prey} will be one of these` : 'It will be one of these'); flag(strip, 'is-many', (d.species || []).length > 4);
     const k = (d.species || []).join() + '|' + (d.owned || []).join(); if (k !== sig) { sig = k; maybe.replaceChildren(...(d.species || []).map(id => h('li', null, picture(id), h('span', null, SPECIES_BY_ID[id]?.name || id)))); own.replaceChildren(...(d.owned || []).map(id => chip(id, (d.owned || []).length > 10 ? 'is-tiny' : ''))); }
     show(roll, d.rerolls !== undefined); roll.disabled = !(d.rerolls > 0) || c.done; text(roll.label, d.rerolls > 1 ? `Deal again (${d.rerolls} left)` : 'Deal again');
   } };
@@ -85,9 +85,9 @@ export function waiting(ctx) {
 
 /** 'blindfold' { seconds, prey?, hunters[], species[4] }: the cloth itself is 3D, this is only what you hear yourself think. */
 export function blindfold(ctx) {
-  const clock = secondsClock(ctx, 'fg-blind__n'), t = h('h2'), who = h('p.fg-blind__who'), maybe = h('ul'), sub = h('p'), keys_ = h('div.fg-blind__keys', null, ['[RMB] Right click or [Space] to use the scope', '[LMB] Left click to shoot', '[Wheel] Zoom', '[Shift] Hold your breath'].map(s => { const p = h('p.fg-hint'); keyText(p, s); return p; })), el = h('section.fg-s.fg-word.fg-blind', null, h('div.fg-word__row', null, clock.el, h('div', null, t, sub)), h('div.fg-maybe', null, maybe), keys_, who), stop = tick(() => { clock.paint(); }); let sig = '';
+  const clock = secondsClock(ctx, 'fg-blind__n'), t = h('h2'), who = h('p.fg-blind__who'), maybe = h('ul'), sub = h('p'), keys_ = h('div.fg-blind__keys', null, ['[RMB] Right click or [C] to use the scope', '[LMB] Left click to shoot', '[Wheel] Zoom', '[Shift] Hold your breath'].map(s => { const p = h('p.fg-hint'); keyText(p, s); return p; })), el = h('section.fg-s.fg-word.fg-blind', null, h('div.fg-word__row', null, clock.el, h('div', null, t, sub)), h('div.fg-maybe', null, maybe), keys_, who), stop = tick(() => { clock.paint(); }); let sig = '';
   return { el, destroy: stop, update(d) {
-    clock.set(d.seconds); text(t, 'No peeking'); text(sub, `${d.prey || 'The animal'} is looking for a place to hide. It is one of these:`);
+    clock.set(d.seconds); text(t, 'No peeking'); text(sub, d.many > 1 ? `${d.prey} are looking for places to hide. They are some of these:` : `${d.prey || 'The animal'} is looking for a place to hide. It is one of these:`); flag(maybe.parentNode, 'is-many', (d.species || []).length > 4);
     const k = (d.species || []).join(); if (k !== sig) { sig = k; maybe.replaceChildren(...(d.species || []).map(id => h('li', null, picture(id), h('span', null, SPECIES_BY_ID[id]?.name || id)))); } show(maybe.parentNode, k);
     show(who, d.hunters?.length); text(who, d.hunters?.length ? `In the nests: ${d.hunters.join(', ')}` : '');
   } };
@@ -105,9 +105,9 @@ export function dispute() {
 
 /** 'benched' { reason, seconds?, watching?, canSwitch? } */
 export function benched(ctx) {
-  const clock = secondsClock(ctx), sub = h('p'), who = h('b'), sw = h('span', null, ' ', key('LMB'), ' someone else'), watch = h('p', null, 'You are watching ', who, sw), stop = tick(() => { clock.paint(); });
-  const el = h('section.fg-s.fg-word', null, h('div.fg-word__row', null, h('h2', null, 'Benched'), clock.el), sub, watch);
-  return { el, destroy: stop, update(d) { text(sub, d.reason || 'You are out until the next round.'); clock.set(d.seconds); show(watch, !!d.watching); text(who, d.watching || ''); show(sw, !!d.canSwitch); } };
+  const clock = secondsClock(ctx), head = h('h2'), sub = h('p'), who = h('b'), sw = h('span', null, ' ', key('LMB'), ' someone else'), watch = h('p', null, 'You are watching ', who, sw), stop = tick(() => { clock.paint(); });
+  const el = h('section.fg-s.fg-word', null, h('div.fg-word__row', null, head, clock.el), sub, watch);
+  return { el, destroy: stop, update(d) { text(head, d.title || 'Benched'); text(sub, d.reason || 'You are out until the next round.'); clock.set(d.seconds); show(watch, !!d.watching); text(who, d.watching || ''); show(sw, !!d.canSwitch); } };
 }
 
 const roleIcon = r => r.role === 'animal' ? 'paw' : r.role === 'gulag' ? 'gulag' : r.isBot ? 'bot' : 'crosshair';
@@ -118,7 +118,7 @@ export function result(ctx) {
   const el = h('section.fg-s.fg-result', null, h('div', null, t, sub), table, next), stop = tick(now => { clock.paint(); t0 = t0 || now; if (now - t0 > 700) for (const c of counters) { if (!c.go) { c.go = true; c.n.set(c.to, 800); if (c.pay) ctx.sfx('point'); } c.n.step(now); } });
   return { el, destroy: stop, update(d) {
     text(t, d.title || ''); show(sub, !!d.sub); text(sub, d.sub || ''); clock.set(d.seconds);
-    const n = d.next; show(nx, !!n); text(nx, !n ? '' : n.last ? 'That was the last round' : n.me ? 'Next animal: you' : `Next animal: ${n.name ?? n}`); show(next, !!n || d.seconds !== undefined);
+    const n = d.next; show(nx, !!n); text(nx, !n ? '' : n.last ? 'That was the last round' : n.many > 1 ? `Next animals: ${n.name}` : n.me ? 'Next animal: you' : `Next animal: ${n.name ?? n}`); show(next, !!n || d.seconds !== undefined);
     const rows = d.rows || [], sig = rows.map(r => r.id ?? r.name).join(); if (sig === made) return; made = sig; counters = [];
     table.replaceChildren(...rows.map((r, i) => { const total = h('span.is-total'), n2 = new Counter(total); n2.set(r.total - r.delta); counters.push({ n: n2, to: r.total, pay: r.delta > 0 && r.me, go: false });
       return h(`div.fg-line${r.me ? '.is-me' : ''}`, { role: 'row', '--i': i }, h('span', null, icon(roleIcon(r))), h('b', null, r.name), h('em', null, r.note || ''), h(`span.is-delta${r.delta ? '' : '.is-zero'}`, null, r.delta ? signed(r.delta) : '0'), total); }));

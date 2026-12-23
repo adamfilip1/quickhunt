@@ -37,7 +37,7 @@ export function createBulletCam({ world, pipeline, camera, audio = null, ui = nu
 
   // ---- what happened, and from where to look at it
   function plan() {
-    const r = J.sim.result, len = track(), m = r.miss, sh = J.shot; J.r = r; J.L = len; const T = J.animal;
+    const r = J.sim.result, len = track(), m = r.miss, sh = J.shot; J.r = r; J.L = len; const w = J.who?.((r.hit || r.miss)?.targetId); if (w) { J.animal = w.animal; J.poseAt = w.poseAt; } /* now we know which animal this is about */ const T = J.animal;
     J.kind = r.hit ? 'hit' : m && m.len < len - 0.08 && m.dist < 14 ? 'miss' : 'blocked'; J.sC = J.kind === 'miss' ? m.len : len; if (!r.hit && !r.stop) J.sC = J.L = Math.min(len, 130);
     const [A, B, Cc, Dd, Ee] = J.final ? FINAL : CUT[J.kind], app = clamp(J.sC * 0.05, 0.5, 2.6), s0 = J.s0, s1 = Math.max(J.s1, Math.min(s0 + A * 4.5, J.sC * 0.3)), s2 = Math.max(s1 + 0.01, J.sC - app), a = J.tau0 + A, b = a + B, c = b + Cc, d = c + Dd, live = J.live;
     J.A = A; J.tA = a; J.tB = b; J.tC = c; J.tD = d; J.tE = J.kind === 'miss' ? d + Ee : d; J.end = J.kind === 'miss' ? J.tE + 0.38 : d; const vS = J.final ? 0.6 : 1, sO = Math.min(J.L, J.sC + 45), K = J.keys = [[J.tau0, s0, 2.4], [a, s1, Math.min(9, (s2 - s1) / B)], [b, s2, 5.5 * vS]];
@@ -77,9 +77,9 @@ export function createBulletCam({ world, pipeline, camera, audio = null, ui = nu
      * shot, sim: from ballistics.js (sim may still be flying). poseAt(tSec): put the animal where it was at that bullet time; return the state it
      * applied and the bullet cam can also turn its head towards the bullet. final: the long version for everybody. preroll: seconds before the cut.
      */
-    play({ shot, sim, poseAt = null, animal = null, final = false, onDone = null, preroll = 0.1 }) {
+    play({ shot, sim, poseAt = null, animal = null, who = null, final = false, onDone = null, preroll = 0.1 }) {
       if (J) finish(true); const gl = renderer || pipeline.renderer || knownRenderer(); if (!env && gl) { env = makeEnv(gl, { sunDir: world.sunDir || undefined }); mat.envMap = env.texture; mat.needsUpdate = true; } t0 = performance.now(); keep = { fov: camera.fov, near: camera.near };
-      J = { shot, sim, poseAt, animal, final, onDone, preroll, tau: 0, tau0: 0, len: [], s: 0, s0: 0.95, s1: 0, keys: null, live: !!shot.mods?.steer && !sim.done, side: 1, mark: {}, cut: 1, pi: 0 }; J.s = J.s0; copper.visible = !shot.mods?.golden; gold.visible = !copper.visible; spin = 0; smoke.clear(); u.uLineS.value.set(0, 0, 0, 0); u.uLabel.value.set(0, 0, 0, 0); u.uRipple.value.set(0, 0, 0, 0);
+      J = { shot, sim, poseAt, animal, who, final, onDone, preroll, tau: 0, tau0: 0, len: [], s: 0, s0: 0.95, s1: 0, keys: null, live: !!shot.mods?.steer && !sim.done, side: 1, mark: {}, cut: 1, pi: 0 }; J.s = J.s0; copper.visible = !shot.mods?.golden; gold.visible = !copper.visible; spin = 0; smoke.clear(); u.uLineS.value.set(0, 0, 0, 0); u.uLabel.value.set(0, 0, 0, 0); u.uRipple.value.set(0, 0, 0, 0);
       man ||= buildRemoteSniper(shot.look | 0, { patchMaterial: world.patchMaterial }); if (!man.root.parent) scene.add(man.root); man.root.visible = false;
     },
     skip() { finish(true); },

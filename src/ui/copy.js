@@ -10,7 +10,6 @@ export const TIPS = [
   'The giraffe knows it is not hidden. Please do not bring it up.',
   'A turtle in its shell rolls downhill until there is no more hill. Shooting at it makes it faster.',
   'Two hits at the same moment are settled like adults: with pistols.',
-  'Camping is punished. By crows, by zero points, and by whoever brought the molotov.',
   'Some animals bring copies of themselves. Shooting a copy costs 50 points.',
   'Birds leave when something big walks underneath them. Take the hint.',
   'Head or heart and it is over at once. The heart is right behind the front leg.',
@@ -22,6 +21,7 @@ export const TIPS = [
   'After half a minute every scope sees heat. After three quarters it rains lead.',
   'Always the same tree in the way? Press R and move to the next nest.',
   'The big ones have the better tricks. They need them.',
+  'Several animals at once? Set it in the lobby. Whoever is shot first gets to watch.',
   'Too loud? M is mute, plus and minus do the rest.',
   'The land shark is not native to this forest. We have asked.',
   'The goat is not dead. The goat is never dead.',
@@ -46,7 +46,7 @@ export const CUES = [
 /** How to play: four steps, drawn in art.js. */
 export const HOWTO = [
   ['Be the animal', 'You get four random ones and a few seconds to choose. Everyone else picks an upgrade for the rifle.'],
-  ['Run', 'You get a head start. Your map shows every nest, and an orange line means that one sees you. Sit still for 5 seconds and the crows give you away, and you earn nothing. After half a minute the snipers get heat scopes, then buckshot.'],
+  ['Run', 'You get a head start. Your map shows every nest, and an orange line means that one sees you. Sit still and the crows give you away. After half a minute the snipers get heat scopes, then buckshot.'],
   ['Shut up', 'The animal\'s microphone is live. Say a word and everybody hears a cow, exactly where you are.'],
   ['Shoot, watch, argue', 'Right mouse button for the scope, left to fire, R for the next nest, Space for the trick you picked. Head or heart ends it at once, a leg makes it limp, a tail does nothing. Two hits at once are settled in the gulag.'],
 ];
@@ -89,6 +89,14 @@ export function resultText({ species, who, survived, by = null, seed = 0 }) {
   const a = lower(species.name), sec = Math.round(survived), the = a.startsWith('someone') ? a : `the ${a}`, The = the.charAt(0).toUpperCase() + the.slice(1);
   if (!by) return { title: `${The} got away`, sub: grade(sec, true) + ' ' + pick([`${who} is unbearable now.`, `${who} would like everyone to know how easy that was.`, `All those rifles, and ${who} is going home for dinner.`, `${who} has already started telling the story.`], seed) };
   return { title: `${The} lasted ${sec} seconds`, sub: grade(sec) + ' ' + pick([`${by} had the last word. It was a bullet.`, `${who} is survived by everyone else. ${by} fired last.`, `${by} fired last. ${who} says it was lag.`, `Final shot by ${by}. ${who} has no further comment.`], seed) };
+}
+
+/** The same when several animals ran at once. list: [{ who, species, sec, why: 0 got away | 1 shot | 2 left }] */
+export function resultMany({ list, by = null, seed = 0 }) {
+  const free = list.filter(q => q.why === 0), best = [...list].sort((a, b) => b.sec - a.sec)[0], one = q => `${q.who} ${Math.round(q.sec)} s`, all = [...list].sort((a, b) => b.sec - a.sec).map(one).join(', ');
+  if (free.length === list.length) return { title: list.length === 2 ? 'Both got away' : 'They all got away', sub: `${grade(best.sec, true)} ${pick(['The rifles would like a word with their owners.', 'Nobody wants to talk about it.', 'All that ammunition.'], seed)}` };
+  if (free.length) return { title: free.length === 1 ? `Only ${free[0].who} got away` : `${free.length} of ${list.length} got away`, sub: `${all}. ${pick(['The others were very brave.', 'The others are resting.'], seed)}` };
+  return { title: 'Nobody got away', sub: `${all}.${by ? ' ' + pick([`${by} had the last word. It was a bullet.`, `${by} fired last.`, `Final shot by ${by}.`], seed) : ''}` };
 }
 
 /**

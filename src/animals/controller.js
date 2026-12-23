@@ -21,7 +21,7 @@ export class AnimalController {
   /** @param species entry of species.js  @param map from map.js  @param opts {snipers, rnd} */
   constructor(species, map, { snipers = 3, rnd = Math.random } = {}) {
     this.sp = species; this.map = map; this.rnd = rnd; this.state = freshState(); this.vx = 0; this.vz = 0; this.vy = 0; this.speed = 0;
-    this.hpMax = hpFor(species, snipers); this.hp = this.hpMax; this.shield = this.shieldMax = species.shield ? hpFor({ hp: species.shield }, snipers) : 0; this.stamina = 1; this.cd = 0; this.dodgeCd = 0; this.sat = 0; this.at0 = null; this.hunted = false; this.camping = false; this.camped = 0; this.crowT = 0; this.clock = 0; this.armor = 0; this.dead = false; this.lastStand = 0; this.usedLastStand = false;
+    this.hpMax = hpFor(species, snipers); this.hp = this.hpMax; this.shield = this.shieldMax = species.shield ? hpFor({ hp: species.shield }, snipers) : 0; this.stamina = 1; this.cd = 0; this.dodgeCd = 0; this.sat = 0; this.at0 = null; this.clock = 0; this.armor = 0; this.dead = false; this.lastStand = 0; this.usedLastStand = false;
     this.verb = null; this.vt = 0; this.jump = null; this.tree = null; this.phi = 0; this.air = 1; this.clones = []; this.events = []; this.radius = Math.min(1.35, Math.max(0.2, species.w * 0.46)); this.step = STEP[species.size] || 0.4; this.side = 0; this.sideT = 0; this.jam = 0; this.noHop = 0; this.fury = 0; this.pulse = 0; this.slowT = 0; this.limpT = 0; this.stunT = 0; this.wobble = 0; this.base = species.id === 'shark' ? 0.72 : 0; this.state.sink = this.base;
     this.strideAt = v => species.len * (v < 2.6 ? 0.85 : 1.7);
   }
@@ -104,7 +104,7 @@ export class AnimalController {
   update(dt, input, now = 0) {
     const s = this.state, sp = this.sp, map = this.map, A = sp.ability; dt = Math.min(dt, 0.05); s.t = now; s.at += dt; this.dodgeCd = Math.max(0, this.dodgeCd - dt); if (this.cd > 0 && !this.verb) this.cd = Math.max(0, this.cd - dt);
     if (this.dead) { this.fall(dt); return s; }
-    if (!this.isClone) { if (this.hunted) this.watched(dt); else { this.sat = 0; this.at0 = null; this.camping = false; } }
+    if (!this.isClone) { const K = AGILE.crows, o = this.at0; if (this.clock > K.late) { if ((this.sat += dt) > K.every[0] + (K.every[1] - K.every[0]) * this.worn) { this.sat = 0; this.emit('crows'); } } else if (!o || (s.x - o.x) ** 2 + (s.z - o.z) ** 2 > K.within ** 2) { this.at0 = { x: s.x, z: s.z }; this.sat = 0; } else if ((this.sat += dt) > K.after) { this.sat = K.after - K.again; this.emit('crows'); } }
     this.slowT = Math.max(0, this.slowT - dt); if (this.stunT > 0) { this.stunT -= dt; this.speed = 0; input = { mx: 0, mz: 0, lookYaw: input.lookYaw, lookPitch: input.lookPitch }; }
     if (this.lastStand > 0) { this.lastStand -= dt; if (this.lastStand <= 0) { this.die(); return s; } }
     let mx = input.mx || 0, mz = input.mz || 0; let m = Math.sqrt(mx * mx + mz * mz); if (m > 1) { mx /= m; mz /= m; m = 1; } const dir = m > 0.1 ? { x: mx / m, z: mz / m } : null;
@@ -169,12 +169,6 @@ export class AnimalController {
     const nx = s.x + R.x * dt, nz = s.z + R.z * dt, c = map.collide(nx, nz, this.radius, s.y, 0.15); if (c.hit) { const px = c.x - nx, pz = c.z - nz, l = Math.hypot(px, pz) || 1, d = (R.x * px + R.z * pz) / l; if (d < 0) { R.x -= 1.6 * d * px / l; R.z -= 1.6 * d * pz / l; if (d < -1.2) this.emit('bump', { hard: Math.min(1, -d / 8) }); } } s.x = c.x; s.z = c.z; const g = Math.max(this.floor(s.x, s.z), wet > 0 && map.pond ? map.pond.level - sp.h * 0.6 : -1e9), drop = s.y - g; if (drop > 0.02 && v > 3) { this.vy -= 13 * dt; s.y = Math.max(g, s.y + this.vy * dt); if (s.y === g) this.vy = 0; } else { s.y = ease(s.y, g, 25, dt); this.vy = 0; }
     this.speed = s.v = v; if (v > 0.4) s.yaw = wrap(s.yaw + clamp(wrap(Math.atan2(R.x, R.z) - s.yaw), -6 * dt, 6 * dt)); s.pitch = ease(s.pitch, 0, 6, dt); s.roll = ease(s.roll, 0, 6, dt); s.ph += v > 0.9 ? v * dt / (Math.PI * Math.hypot(sp.h, sp.len) * 0.72) : (Math.round(s.ph) - s.ph) * Math.min(1, 7 * dt); s.sink = ease(s.sink, 0, 6, dt); s.cr = ease(s.cr, 0, 8, dt);
     this.still = v < 0.5 ? this.still + dt : 0; if (this.still > sp.ability.rest) this.end();
-  }
-  /** Nobody gets to sit there. sat: seconds inside the same small circle, camped: seconds that do not count. */
-  watched(dt) {
-    const K = AGILE.crows, s = this.state, o = this.at0, R = Math.min(K.within, this.sp.speed[1] * K.after * 0.55); if (!o || (s.x - o.x) ** 2 + (s.z - o.z) ** 2 > R * R) { this.at0 = { x: s.x, z: s.z }; this.sat = 0; this.camping = false; } else this.sat += dt;
-    if (this.sat > K.after) { const was = this.camping, k = this.camped; this.camping = true; this.camped += dt; if (!was) this.crowT = 0; if (Math.floor(this.camped) > Math.floor(k)) this.emit('camp', { seconds: this.camped }); if (this.sat > K.glow && (this.glowT = (this.glowT || 0) - dt) <= 0) { this.glowT = 1.5; this.emit('spotted'); } }
-    if (this.camping || this.clock > K.late) { if ((this.crowT = (this.crowT || 0) - dt) <= 0) { this.crowT = this.camping ? K.again : K.every[0] + (K.every[1] - K.every[0]) * this.worn; this.emit('crows'); } }
   }
   /** A bullet knocks on the shell: that is a push. */
   nudge(dx, dz, k) { if (this.verb !== 'shell') return; const l = Math.hypot(dx, dz) || 1; this.roll.x += dx / l * k; this.roll.z += dz / l * k; this.still = 0; }

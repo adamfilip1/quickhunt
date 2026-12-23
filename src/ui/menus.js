@@ -86,10 +86,11 @@ export function lobby(ctx) {
   const put = (k, v) => ctx.emit('setting', { key: k, value: v }), S = [];
   const row = (label, k, ctl) => { S.push([k, ctl]); return h('div.fg-opt', null, h('span', null, label), ctl.el); };
   const rules = h('div.fg-rules', null, h('h2', null, 'Rules'),
+    row('How many hide at once', 'hiders', stepper([1, 2, 3, 4, 5], v => put('hiders', v), 'Hiding at once')),
+    row('How many shoot, bots included', 'minSnipers', stepper([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], v => put('minSnipers', v), 'Snipers')),
     row('Hunt lasts', 'huntSeconds', choice([[45, '45 s'], [60, '60 s'], [90, '90 s']], v => put('huntSeconds', v), 'Hunt lasts')),
     row('Everyone is the animal', 'laps', choice([[1, 'once'], [2, 'twice'], [3, '3 times']], v => put('laps', v), 'Laps')),
     row('Bots fill empty nests', 'bots', toggle(v => put('bots', v), 'Bots')),
-    row('Snipers, bots included', 'minSnipers', stepper([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], v => put('minSnipers', v), 'Snipers')),
     row('Bots shoot', 'botSkill', choice([['easy', 'badly'], ['normal', 'fine'], ['hard', 'well']], v => put('botSkill', v), 'Bot skill')),
     row('Rifle upgrades', 'augments', toggle(v => put('augments', v), 'Rifle upgrades')),
     row('Gulag for simultaneous hits', 'gulag', toggle(v => put('gulag', v), 'Gulag')),
@@ -117,7 +118,7 @@ export function lobby(ctx) {
       const s = p.isBot ? 'bot' : p.host ? '' : p.ready ? 'ready' : 'not ready'; if (r._st !== s) { r._st = s; state.replaceChildren(); add(state, s === 'ready' && icon('check'), h(`span${s === 'ready' ? '' : '.fg-quiet'}`, null, s === 'bot' ? 'born ready' : s)); }
     });
     if (!first) { if (diff.added.length) ctx.sfx('join'); else if (diff.removed.length) ctx.sfx('leave'); } first = false;
-    const bots = set.bots !== false, free = bots ? Math.max(0, (set.minSnipers || 3) + 1 - ps.length) : ps.length < 2 ? 1 : 0, sn = ps.length + free - 1; show(empty, true); text(empty, `${sn} ${sn === 1 ? 'sniper' : 'snipers'} against one animal. ` + (!free ? 'No bots.' : !bots ? 'You need somebody to play with, so one bot joins you.' : free === 1 ? 'One of them is a bot.' : `${free} of them are bots.`));
+    const bots = set.bots !== false, want = Math.max(1, set.hiders | 0 || 1), free = bots ? Math.max(ps.length < 2 ? 1 : 0, (set.minSnipers || 3) + want - ps.length) : ps.length < 2 ? 1 : 0, hide = bots ? want : Math.max(1, Math.min(want, ps.length - 1)), sn = ps.length + free - hide; show(empty, true); text(empty, `Each round ${hide === 1 ? 'one animal hides' : hide + ' animals hide'} and ${sn === 1 ? 'one sniper shoots' : sn + ' snipers shoot'}. ` + (!free ? 'No bots.' : !bots ? 'You need somebody to play with, so one bot joins you.' : free === 1 ? 'One of them is a bot.' : `${free} of them are bots.`));
     for (const [k, c] of S) c.set(set[k] ?? (k === 'bots'), !d.canEdit || (!bots && ['minSnipers', 'botSkill'].includes(k)));
     const others = ps.filter(p => !p.isBot && !p.host), ready = others.filter(p => p.ready).length, host = ps.find(p => p.host);
     text(main.label, d.canEdit ? 'Start the hunt' : mine?.ready ? 'Not ready after all' : 'I am ready'); main.disabled = !!(d.canEdit && d.canStart === false); flag(main, 'is-main', d.canEdit || !mine?.ready);

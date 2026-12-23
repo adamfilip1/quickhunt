@@ -242,6 +242,7 @@ const CSS = `
 .fg-maybe ul { display: flex; gap: 8u; }
 .fg-maybe li { position: relative; width: 132u; background: rgb(var(--pine) / .92); text-shadow: none; }
 .fg-maybe .fg-pic { height: 74u; }
+.fg-maybe.is-many ul { flex-wrap: wrap; gap: 6u; } .fg-maybe.is-many li { width: 90u; } .fg-maybe.is-many .fg-pic { height: 48u; } .fg-maybe.is-many li span { padding: 3u 6u 4u; font-size: max(11px, 15u); }
 .fg-maybe li span { display: block; padding: 5u 9u 6u; font: 600 max(14px, 19u)/1 var(--cond); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* waiting, blindfold, benched: big words at the bottom left */
@@ -385,7 +386,6 @@ const CSS = `
 @keyframes fg-rise { 0% { opacity: 0; transform: translateY(14u); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(16u); } }
 .fg-alive { display: flex; align-items: baseline; gap: 10u; font: 800 104u/.76 var(--cond); font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
 .fg-alive span { font: 700 max(17px, 28u)/1 var(--cond); }
-.is-off.is-off { color: var(--blaze); } .is-off b { text-decoration: line-through; }
 .fg-alive__pts { margin-top: 12u; font: 700 max(18px, 30u)/1 var(--cond); font-variant-numeric: tabular-nums; }
 .fg-alive__pts span { font: 500 var(--t2)/1 var(--text); }
 .fg-voice { display: flex; align-items: center; gap: 10u; margin-bottom: 20u; font-size: var(--t2); }

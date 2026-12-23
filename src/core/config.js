@@ -1,7 +1,7 @@
 // Shared tuning. Pure data, Node-safe.
 export const GAME = 'Hunt and Shoot';
-export const VERSION = 5;               // bump when the network format changes
-export const MAX_SNIPERS = 10, MIN_SNIPERS = 3;
+export const VERSION = 6;               // bump when the network format changes
+export const MAX_SNIPERS = 10, MIN_SNIPERS = 3, MAX_HIDERS = 5;
 
 export const DEFAULTS = {
   huntSeconds: 60,      // 45 | 60 | 90
@@ -10,6 +10,7 @@ export const DEFAULTS = {
   resultSeconds: 9,
   podiumSeconds: 20,
   laps: 1,              // how many times everybody is the animal
+  hiders: 1,            // how many animals run at the same time
   botSkill: 'normal',   // easy | normal | hard
   bots: true,           // empty nests are filled by bots ...
   minSnipers: 3,        // ... up to this many snipers. With bots off only people play
@@ -27,7 +28,7 @@ export const AGILE = {
   turn: 1.45, accel: 1.6, brake: 2.2,      // times what the species has by itself
   stamina: 1.5, rest: 5,                   // sprint lasts longer, a full breath takes 5 s
   dodge: { dur: 0.3, cost: 0.07, cd: { tiny: 1.3, small: 1.2, medium: 1.0, large: 0.9, huge: 1.0 }, dist: { tiny: 1.7, small: 2.1, medium: 2.8, large: 3.8, huge: 3.8 } },   // E: a hop sideways without turning first. The bigger the target, the more it needs
-  crows: { within: 6, after: 5, again: 3.5, glow: 8.5, late: 30, every: [5.5, 3] },   // camping: who stays inside a circle of 6 m (less for slow ones) for 5 s gets crows overhead and earns nothing until it leaves, after 8.5 s everybody sees it through everything. After 30 s of the hunt the crows follow wherever it runs
+  crows: { within: 5, after: 7, again: 4.5, late: 30, every: [5.5, 3] },   // who stays inside a circle of 5 m for 7 s gets crows overhead, and everybody can see those. After 30 s they follow wherever it runs
   tired: { from: 30, to: 60, speed: 0.84, breath: 0.45, rest: 2.6, dodge: 2.2 },   // from half a minute on an animal runs out of legs: slower, less breath, longer between two dodges
 };
 
@@ -59,8 +60,8 @@ export const LATE = {
   buck: { tiny: 30, small: 37, medium: 45, large: 45, huge: 45 },   // s: buckshot. Every shot is a handful of bullets
   bolt: 0.8, speed: 1.4, pellets: 8, spread: 0.0052,   // spread in radians: a circle of about 0.8 m at 80 m
 };
-/** Seconds into the hunt when a step begins, for this animal. */
-export const lateAt = (key, huntSeconds, sp) => LATE[key][sp?.size || 'medium'] * huntSeconds / 60;
+/** Seconds into the hunt when a step begins, for this animal, or for these (then it is something in between). */
+export const lateAt = (key, huntSeconds, sp) => { const L = (Array.isArray(sp) ? sp : [sp]).map(s => LATE[key][s?.size || 'medium']); return L.reduce((a, b) => a + b, 0) / Math.max(1, L.length) * huntSeconds / 60; };
 
 export const DISPUTE_WINDOW = 1;       // two different snipers hit within this many seconds -> gulag. Also when the second bullet finds the animal already dead: who killed it?
 export const DISPUTE_EARLY = [0.8, 0.35], DISPUTE_MAX = 2;   // the same for hits that do not end the hunt: animals with up to three lives, and tougher ones (they take hits all the time). At most two of those in a round

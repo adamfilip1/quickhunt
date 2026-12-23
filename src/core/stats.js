@@ -17,8 +17,8 @@ export function phase(s, m, { frame = 0, quality = '' } = {}) {
   if (m.ph === PHASE.PICK && m.r === 0 && first(m.id + ':start') && host) { count(together ? 'hra/s-kamarady' : 'hra/sam-s-boty', together ? 'Začala hra s kamarády' : 'Začala hra jednoho člověka s boty', true); count('lidi-ve-hre/' + real, 'Hru začalo: ' + people(real), true); }
   if (m.ph === PHASE.RESULT && m.S && first(m.id + ':' + m.r)) {
     if (host) {
-      const [sec, why] = m.S, sp = SPECIES[m.sp], bot = !!m.P.find(r => r[P.ID] === m.y)?.[P.BOT], hunted = m.P.some(r => !r[P.BOT] && r[P.ID] !== m.y && r[P.ST] !== ST.AWAY); count('kolo/' + ['prezilo', 'zastreleno', 'odesel'][why], ['Kolo: zvíře přežilo', 'Kolo: zvíře dostali', 'Kolo: hráč se zvířetem odešel'][why], true);
-      if (sp && why !== 2 && !bot) { const [k, t] = lived(sec, why); count(`zvire${hunted ? '' : '-proti-botum'}/${sp.id}/${k}`, `${sp.name} ${t}${hunted ? '' : ' (stříleli jen boti)'}`, true); }
+      const [secs, whys] = m.S, hunted = m.P.some(r => !r[P.BOT] && !m.Y.includes(r[P.ID]) && r[P.ST] !== ST.AWAY); if (m.Y.length > 1) count('vic-zvirat-najednou/' + m.Y.length, 'Kolo s víc zvířaty najednou', true);
+      m.Y.forEach((id, i) => { const sec = secs[i], why = whys[i], sp = SPECIES[m.SP[i]], bot = !!m.P.find(r => r[P.ID] === id)?.[P.BOT]; count('kolo/' + ['prezilo', 'zastreleno', 'odesel'][why], ['Kolo: zvíře přežilo', 'Kolo: zvíře dostali', 'Kolo: hráč se zvířetem odešel'][why], true); if (sp && why !== 2 && !bot) { const [k, t] = lived(sec, why); count(`zvire${hunted ? '' : '-proti-botum'}/${sp.id}/${k}`, `${sp.name} ${t}${hunted ? '' : ' (stříleli jen boti)'}`, true); } });
       for (const d of m.D) count(m.P.some(r => r[P.BOT] && (r[P.ID] === d[D.A] || r[P.ID] === d[D.B])) ? 'duel/s-botem' : 'duel/dva-lide', 'Duel v gulagu', true);
     }
     if (frame > 0) { const fps = 1000 / frame; count(`plynulost/${fps < 25 ? 'pod-25' : fps < 40 ? '25-40' : fps < 55 ? '40-55' : '55-a-vic'}/${quality}`, 'Snímky za sekundu a kvalita obrazu'); }

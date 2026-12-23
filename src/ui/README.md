@@ -64,6 +64,8 @@ ui.screen('pickAugment', {
   // New options = new cards. After a click the card is stamped at once and the others fall; `chosen` does the same from outside (auto-pick).
   // At 0 the UI does NOT choose: the lead picks and sends `chosen` or moves on.
 
+ui.screen('pickKit', { options: [kit ids], seconds, last? /*id picked in the match before*/, chosen? /*id*/ })   // once, before the first round: what Space does
+
 ui.screen('waiting', { title, sub?, seconds? })
 ui.screen('blindfold', { seconds, prey? /*name*/, hunters? /*[names]*/, species? /*[4 ids]*/ })     // text only, the 3D cloth stays visible
 ui.screen('dispute', { a /*name or {name}*/, b, gapMs, cue /*0,1,2... or {a:'text',b:'text'} or null*/, me? /*'a'|'b' if you are in it*/ })
@@ -150,6 +152,7 @@ ui.caption({ title, sub?, tone: 'hit'|'miss'|'blocked'|'final', value?, skip? /*
 | `start` | `{}` | host starts |
 | `animal` | `{ id, index }` | choice on `pickAnimal` |
 | `augment` | `{ id, index }` | choice on `pickAugment` |
+| `kit` | `{ id, index }` | choice on `pickKit` |
 | `reroll` | `{}` | R or "Deal again": send new `options` and `rerolls` |
 | `rematch` | `{}` | podium |
 | `lobby` | `{}` | podium: back to the lobby |

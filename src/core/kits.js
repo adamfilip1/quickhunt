@@ -10,5 +10,5 @@ export const KITS = [
 ];
 export const KIT_BY_ID = Object.fromEntries(KITS.map(k => [k.id, k]));
 /** Those a bot knows how to use. */
-export const BOT_KITS = ['molotov', 'sonar', 'rush'];
+export const BOT_KITS = ['sonar', 'rush'];
 export const RUSH = { seconds: 5, bolt: 0.33 }, FOCUS = 6;

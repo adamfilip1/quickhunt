@@ -10,16 +10,29 @@ const wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a
 /** How much brighter small animals are for the people who have to find them. */
 const LIFT = { tiny: 1.6, small: 1.5, medium: 1.2 };
 
+/** One hunted animal on this screen. owner: the player, id: the species, hist: where it was in the last seconds, herd: its copies. */
+class Slot { constructor(owner, id) { this.owner = owner; this.id = id; this.model = null; this.state = null; this.hist = []; this.herd = []; this.past = null; } }
+
 export class Stage {
-  constructor({ world, map, loadAnimal, quality, buildRemoteSniper, audio, camera }) { Object.assign(this, { world, map, loadAnimal, quality, buildRemoteSniper, audio, camera }); this.prey = null; this.preyId = ''; this.wild = []; this.herd = []; this.hunters = new Map(); this.flights = []; this.hist = []; this.shots = new Map(); this.token = 0; this.tmp = new THREE.Vector3(); this.tracers = []; this.benders = []; this.pool = new Map(); }
+  constructor({ world, map, loadAnimal, quality, buildRemoteSniper, audio, camera }) { Object.assign(this, { world, map, loadAnimal, quality, buildRemoteSniper, audio, camera }); this.slots = new Map(); this.focusId = null; this.wild = []; this.hunters = new Map(); this.flights = []; this.shots = new Map(); this.tmp = new THREE.Vector3(); this.tracers = []; this.benders = []; this.pool = new Map(); }
   opts() { return { patchMaterial: m => this.world.patchMaterial(m), quality: this.quality }; }
   /** Start downloading animals that may be needed soon. */
   preload(ids) { for (const id of ids) this.loadAnimal(id, this.opts()).then(m => { (this.pool.get(id) || this.pool.set(id, []).get(id)).push(m); }).catch(e => console.warn('animal', id, e)); }
   async take(id) { const p = this.pool.get(id); return p?.length ? p.pop() : this.loadAnimal(id, this.opts()); }
   give(id, m) { m.setOutline?.(null); m.setFade?.(1); (this.pool.get(id) || this.pool.set(id, []).get(id)).push(m); }
-  async setPrey(id) { if (this.preyId === id && this.prey) return; const t = ++this.token; this.dropPrey(); this.preyId = id; const m = await this.take(id); if (t !== this.token) { this.give(id, m); return; } this.prey = m; m.root.visible = false; this.world.addDynamic(m.root); }
-  dropPrey() { if (this.prey) { this.world.removeDynamic(this.prey.root); this.give(this.preyId, this.prey); } this.prey = null; this.preyId = ''; this.hist.length = 0; for (const h of this.herd) { this.world.removeDynamic(h.model.root); this.give(h.id, h.model); } this.herd.length = 0; }
-  clear() { this.token++; this.dropPrey(); for (const w of this.wild) if (w.model) { this.world.removeDynamic(w.model.root); this.give(w.id, w.model); } this.wild.length = 0; this.flights.length = 0; this.shots.clear(); for (const t of this.tracers) this.world.scene.remove(t.line); this.tracers.length = 0; for (const h of this.hunters.values()) this.world.removeDynamic(h.root); this.hunters.clear(); }
+  /** Who is hunted this round, as [{ owner, id: species }]. Those that are here already stay. */
+  setPreys(list) {
+    for (const q of [...this.slots.values()]) if (!list.some(p => p.owner === q.owner && p.id === q.id)) this.drop(q);
+    for (const p of list) { if (this.slots.has(p.owner)) continue; const q = new Slot(p.owner, p.id); this.slots.set(p.owner, q); this.take(p.id).then(m => { if (this.slots.get(p.owner) !== q) { this.give(p.id, m); return; } q.model = m; m.cracked = false; m.root.visible = false; this.world.addDynamic(m.root); }).catch(e => console.warn('animal', p.id, e)); }
+  }
+  drop(q) { this.slots.delete(q.owner); if (q.model) { this.world.removeDynamic(q.model.root); this.give(q.id, q.model); } for (const h of q.herd) if (h.model) { this.world.removeDynamic(h.model.root); this.give(h.id, h.model); } q.herd.length = 0; }
+  /** The animal that matters most here: my own, or the one I am looking at. */
+  get focus() { return this.slots.get(this.focusId) || [...this.slots.values()].find(q => q.state && q.state.act !== ACT.DEAD) || this.slots.values().next().value || null; }
+  get prey() { return this.focus?.model || null; } get state() { return this.focus?.state || null; }
+  slot(owner) { return this.slots.get(owner) || null; }
+  /** The animal behind the id of a target: 'prey:<player>' or 'c:<player>:<copy>'. */
+  slotOf(target) { const [k, id, i] = String(target).split(':'), q = this.slots.get(id); return !q ? null : k === 'c' ? { ...q, model: q.herd[i]?.model || q.model } : q; }
+  clear() { for (const q of [...this.slots.values()]) this.drop(q); this.focusId = null; for (const w of this.wild) if (w.model) { this.world.removeDynamic(w.model.root); this.give(w.id, w.model); } this.wild.length = 0; this.flights.length = 0; this.shots.clear(); for (const t of this.tracers) this.world.scene.remove(t.line); this.tracers.length = 0; for (const h of this.hunters.values()) this.world.removeDynamic(h.root); this.hunters.clear(); }
 
   /** Move a loosely known animal (a copy, or the ones on the title screen) towards the last row we heard. */
   crowd(list, rows, idOf, dt, time) {
@@ -31,10 +44,11 @@ export class Stage {
 
   /** Every frame, before bullets fly and cameras decide. */
   update(session, dt, time) {
-    const now = session.now(), m = session.m, s = session.preyState(); this.state = null; this.owner = m?.y;
-    if (this.prey) { if (s) { const q = { ...s, now: performance.now() }; this.hist.push(q); while (this.hist.length > 2 && q.now - this.hist[0].now > KEEP) this.hist.shift(); this.state = q; this.applyPrey(q, time); } else this.prey.root.visible = false; }
-    if (m) { if (this.preyId) this.crowd(this.herd, session.clones.map(c => ({ at: c })), () => this.preyId, dt, time); }
-    const B = this.benders; B.length = 0; if (this.state && this.prey) B.push({ x: this.state.x, z: this.state.z, r: this.prey.radius * 1.1, strength: this.state.act === ACT.SWING || this.state.act === ACT.FLY ? 0 : 1 }); for (const l of [this.herd, this.wild]) for (const e of l) if (e.model && B.length < 8) B.push({ x: e.state.x, z: e.state.z, r: e.model.radius, strength: 1 }); this.world.setBenders(B); this.leaves(dt); this.fly(dt);
+    const now = performance.now(), B = this.benders; B.length = 0;
+    for (const q of this.slots.values()) {
+      const s = q.model && session.preyState(q.owner); q.state = null; if (s) { const c = { ...s, now }; q.hist.push(c); while (q.hist.length > 2 && now - q.hist[0].now > KEEP) q.hist.shift(); q.state = c; this.applyPrey(q, c, time); if (B.length < 8) B.push({ x: c.x, z: c.z, r: q.model.radius * 1.1, strength: c.act === ACT.SWING || c.act === ACT.FLY ? 0 : 1 }); } else if (q.model) q.model.root.visible = false;
+      this.crowd(q.herd, session.copies(q.owner).map(c => ({ at: c })), () => q.id, dt, time); }
+    for (const l of [...[...this.slots.values()].map(q => q.herd), this.wild]) for (const e of l) if (e.model && B.length < 8) B.push({ x: e.state.x, z: e.state.z, r: e.model.radius, strength: 1 }); this.world.setBenders(B); this.leaves(dt); this.fly(dt);
   }
   /** The animal inside leaves: they part around it and it makes a mess, so a bush is cover but never a hiding place nobody can see. */
   leaves(dt) {
@@ -44,15 +58,17 @@ export class Stage {
   }
   /** The copies too, or they would give themselves away. */
   lift(m) { const u = m.uniforms?.uGain; if (!u) return; m.gain0 ??= u.value; u.value = m.gain0 * (this.hideId ? LIFT[m.species.size] || 1 : 1); }
-  applyPrey(q, time) { const M = this.prey; this.lift(M); M.applyState(q, time); M.setFade?.(q.vis); M.root.visible = !(q.act === ACT.BURROW && q.sink > 0.6 * M.height); this.detail(M); }
-  /** Put the animal back to where it was at a moment (performance.now() ms), for the bullet cam. */
-  poseAt(ms, time) { const H = this.hist; if (!this.prey || !H.length) return null; let i = H.length - 1; while (i > 0 && H[i].now > ms) i--; const a = H[i], b = H[Math.min(H.length - 1, i + 1)], u = b.now > a.now ? Math.min(1, Math.max(0, (ms - a.now) / (b.now - a.now))) : 0; const q = this.past ||= freshState(); for (const k in q) q[k] = typeof a[k] === 'number' && k !== 'act' && k !== 'hang' ? a[k] + (k === 'yaw' ? wrap(b[k] - a[k]) : b[k] - a[k]) * u : a[k]; this.applyPrey(q, time ?? ms / 1000); return q; }
+  applyPrey(slot, q, time) { const M = slot.model; this.lift(M); M.applyState(q, time); M.setFade?.(q.vis); M.root.visible = !(q.act === ACT.BURROW && q.sink > 0.6 * M.height); this.detail(M); }
+  /** Put the animals back to where they were at a moment (performance.now() ms), for the bullet cam. Returns the state of the one asked for. */
+  poseAt(ms, time, owner = this.focus?.owner) {
+    let out = null; for (const q of this.slots.values()) { const H = q.hist; if (!q.model || !H.length) continue; let i = H.length - 1; while (i > 0 && H[i].now > ms) i--; const a = H[i], b = H[Math.min(H.length - 1, i + 1)], u = b.now > a.now ? Math.min(1, Math.max(0, (ms - a.now) / (b.now - a.now))) : 0, p = q.past ||= freshState(); for (const k in p) p[k] = typeof a[k] === 'number' && k !== 'act' && k !== 'hang' ? a[k] + (k === 'yaw' ? wrap(b[k] - a[k]) : b[k] - a[k]) * u : a[k]; this.applyPrey(q, p, time ?? ms / 1000); if (q.owner === owner) out = p; } return out;
+  }
 
   /** The hunted animals that can be seen on this screen: [{ id: player, model, state }] */
-  get preys() { return this.prey && this.state ? [{ id: this.owner, model: this.prey, state: this.state }] : []; }
+  get preys() { return [...this.slots.values()].filter(q => q.model && q.state).map(q => ({ id: q.owner, sp: q.id, model: q.model, state: q.state })); }
   target(id, kind, model, state) { return { id, kind, bounds: { x: state.x, y: state.y - (state.sink || 0) + (state.act === ACT.SWING ? -model.height * 0.5 : model.height * 0.5), z: state.z, r: model.radius + 0.25 }, hitTest: (...a) => model.hitTest(...a), closest: (...a) => model.closest(...a) }; }
   /** What bullets can hit right now. */
-  targets() { const t = []; if (this.prey && this.state && this.state.act !== ACT.BURROW) t.push(this.target('prey', 'prey', this.prey, this.state)); this.herd.forEach((e, i) => { if (e.model) t.push(this.target('c' + i, 'decoy', e.model, e.state)); }); return t; }
+  targets() { const t = []; for (const q of this.slots.values()) { if (q.model && q.state && q.state.act !== ACT.BURROW) t.push(this.target('prey:' + q.owner, 'prey', q.model, q.state)); q.herd.forEach((e, i) => { if (e.model) t.push(this.target(`c:${q.owner}:${i}`, 'decoy', e.model, e.state)); }); } return t; }
 
   /** The people in the other nests. */
   crew(session, dt, hideId) {

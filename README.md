@@ -6,7 +6,10 @@ Rychlá 3D hra do prohlížeče pro partu na Discordu: jeden je zvíře, ostatn�
 
 1. Jeden klikne na **Play with friends** a pošle ostatním odkaz (**Copy link**).
 2. Ostatní odkaz otevřou, napíšou jméno a kliknou na **Join**.
-3. Kdo lobby založil, nastaví počet střelců, zapne nebo vypne boty a spustí hru.
+3. Kdo lobby založil, nastaví, kolik lidí se schovává najednou (1 až 5) a kolik střílí (1 až 10), zapne nebo vypne boty a spustí hru.
+
+Volná místa obsadí boti. Když je lidí víc, střílí všichni, kdo zrovna nejsou zvíře, takže nikdo nečeká. Schovává-li se jich víc, kolo končí
+s posledním z nich a koho trefí dřív, ten se dívá na ostatní.
 
 Hlasitost je vpravo nahoře: `M` vypne zvuk, `−` a `+` ho ztlumí a zesílí.
 
@@ -15,7 +18,7 @@ volného hnízda, `F` a `G` použijí vychytávky z augmentů. **Mezerník** dě
 sonar, pes, espresso nebo klidná ruka. Po půl minutě vidí puškohledy teplo, po třech čtvrtinách honu se střílí broky (u malých zvířat dřív).
 
 Hlava, oko a srdce (hned za přední nohou) zabíjejí na jednu ránu. Noha zvíře na chvíli zpomalí, ocas a uši mu neudělají nic. Hroch je
-neprůstřelný až na oči, uši, břicho a zadek, želvě kulky odráží krunýř. Kdo pět vteřin sedí na místě, nedostává body a prozradí ho vrány.
+neprůstřelný až na oči, uši, břicho a zadek, želvě kulky odráží krunýř. Nad zvířetem, které sedm vteřin sedí na místě, začnou kroužit vrány.
 
 ## Jak to funguje
 
