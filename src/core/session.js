@@ -46,7 +46,7 @@ export class Session {
   }
   handle(from, type, data) {
     if (this.host) this.host.event(from, type, data); const m = this.m;
-    if (this.sim && m) { if (type === 'hit' && this.sim.prey) this.sim.claim(from, data[0], data[2], data[6], data[7]); if (type === 'gear') this.sim.gear(from, ...data); if (type === 'land') this.sim.noise(data[0], data[1]); if (type === 'talk' && !this.isBot(from) && this.live) this.sim.heard(this.live.x, this.live.z, data[0]); if (type === 'abil' && !this.isBot(from)) this.sim.ability(data[0], data[1], data[2], { r: data[3], seconds: data[4], target: data[5] }); }
+    if (this.sim && m) { if (type === 'hit' && this.sim.prey) this.sim.claim(from, data[0], data[2], data[6], data[7], data[8]); if (type === 'gear') this.sim.gear(from, ...data); if (type === 'land') this.sim.noise(data[0], data[1]); if (type === 'talk' && !this.isBot(from) && this.live) this.sim.heard(this.live.x, this.live.z, data[0]); if (type === 'abil' && !this.isBot(from)) this.sim.ability(data[0], data[1], data[2], { r: data[3], seconds: data[4], target: data[5] }); }
     this.on.event?.(from, type, data);
   }
   runHost(dt, now) {

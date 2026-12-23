@@ -6,6 +6,7 @@ import { loadAsset, loadTexture } from './loader.js';
 import { COATS, coatUniforms, coatMaterial, outlineMaterial } from './coat.js';
 import { Poser, strideAt } from './pose.js';
 import { HitMesh } from './hit.js';
+import { anatomy, zoneAt } from './zones.js';
 import { createFan } from './fan.js';
 
 const LAYERS = { low: 0.45, medium: 0.75, high: 1, ultra: 1.25 }, shellAttr = new Map(), I4 = new THREE.Matrix4(), DUMMY = new THREE.Bone(); let count = 0;
@@ -68,8 +69,10 @@ export class AnimalModel {
   /** segment a -> b in world space against the posed skin */
   hitTest(ax, ay, az, bx, by, bz) {
     _c.copy(this.sphere.center).applyMatrix4(this.body.matrixWorld); if (segPoint(ax, ay, az, bx, by, bz, _c) > (this.sphere.radius * this.scale) ** 2) return null; const H = this.prepare(); _a.set(ax, ay, az).applyMatrix4(_inv); _b.set(bx, by, bz).applyMatrix4(_inv).sub(_a); const r = H.ray(_a.x, _a.y, _a.z, _b.x, _b.y, _b.z); if (!r) return null; _n.set(r.nx, r.ny, r.nz).transformDirection(this.body.matrixWorld);
-    return { u: r.u, x: ax + (bx - ax) * r.u, y: ay + (by - ay) * r.u, z: az + (bz - az) * r.u, nx: _n.x, ny: _n.y, nz: _n.z, part: H.part[r.i] };
+    return { u: r.u, x: ax + (bx - ax) * r.u, y: ay + (by - ay) * r.u, z: az + (bz - az) * r.u, nx: _n.x, ny: _n.y, nz: _n.z, part: this.zone(H, r) };
   }
+  /** which hit zone a hit belongs to (_a: start and _b: length of the segment, both in the space of the model) */
+  zone(H, r) { const l = _b.length() || 1, i = H.t[r.i * 3]; this.anatomy ||= anatomy(this.asset, this.poser, this.species); if (this.species.id === 'rabbit' && H.src[i * 3 + 1] > this.asset.height * 0.82) return 'ear'; /* one of its ears hangs on a bone of the back */ let part = H.part[r.i]; if (part === 'leg' && H.src[i * 3 + 1] > this.poser.belly) part = 'body'; /* shoulder or haunch */ const z = zoneAt(this.anatomy, this.poser.M, this.species, H.bi[i * 4], part, _a.x + _b.x * r.u, _a.y + _b.y * r.u, _a.z + _b.z * r.u, _b.x / l, _b.y / l, _b.z / l, r.nx, r.ny, r.nz, this.scale); return z === 'shell' && this.cracked ? 'body' : z; }
   /** closest approach of the segment to the skin; dist 0 when it hits */
   closest(ax, ay, az, bx, by, bz) {
     const h = this.hitTest(ax, ay, az, bx, by, bz); if (h) return { dist: 0, u: h.u, px: h.x, py: h.y, pz: h.z, qx: h.x, qy: h.y, qz: h.z, part: h.part }; const H = this.prepare(); _a.set(ax, ay, az).applyMatrix4(_inv); _b.set(bx, by, bz).applyMatrix4(_inv).sub(_a); const o = H.near(_a.x, _a.y, _a.z, _b.x, _b.y, _b.z, { d2: 1e18, u: 0, x: 0, y: 0, z: 0, v: 0, t: -1, hit: false }); _n.set(o.x, o.y, o.z).applyMatrix4(this.body.matrixWorld); const u = o.u, px = ax + (bx - ax) * u, py = ay + (by - ay) * u, pz = az + (bz - az) * u;

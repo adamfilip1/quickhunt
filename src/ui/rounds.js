@@ -3,7 +3,7 @@
 import { h, add, text, show, flag, css, attr, level, list, tick, num, signed, mmss, Countdown, Counter, clamp } from './dom.js';
 import { icon } from './icons.js';
 import { button, key, keyText, ruler, picture, chip } from './parts.js';
-import { SPECIES_BY_ID, hpFor } from '../animals/species.js';
+import { SPECIES_BY_ID, hpFor, SKIN } from '../animals/species.js';
 import { AUGMENT_BY_ID } from '../core/augments.js';
 import { TIER, CUES } from './copy.js';
 
@@ -42,7 +42,7 @@ export function pickAnimal(ctx) {
       h('span.fg-card__top', null, key(i + 1)), picture(id, { note: true }),
       h('span.fg-animal__text', null, h('span.fg-animal__name', null, a.name), h('span.fg-animal__blurb', null, a.blurb),
         h('span.fg-animal__skill', null, h('b', null, key('Space'), a.ability.name), a.ability.desc, a.passive ? ` ${a.passive}` : ''),
-        h('span.fg-stats', null, stat('Speed', a.speed[2] / 13.5, `${Math.round(a.speed[2])} m/s`), stat('Size', Math.log(size / .3) / Math.log(5.2 / .3), `${size.toFixed(1)} m`), stat('Takes', hits / 10, hits === 1 ? '1 hit' : `${hits} hits`), stat('Pays', a.pps / 22, `${a.pps} /s`)))));
+        h('span.fg-stats', null, stat('Speed', a.speed[2] / 13.5, `${Math.round(a.speed[2])} m/s`), stat('Size', Math.log(size / .3) / Math.log(7.6 / .3), `${size.toFixed(1)} m`), stat('Takes', a.skin ? .9 : Math.sqrt(hits / 16), a.skin ? SKIN[a.skin].takes : hits === 1 ? '1 hit' : `${hits} hits`), stat('Pays', a.pps / 26, `${a.pps} /s`)))));
   } });
   c.hint.idle = 'You have to live with it. Briefly.';
   return c;

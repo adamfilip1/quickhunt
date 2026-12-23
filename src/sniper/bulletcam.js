@@ -8,12 +8,13 @@ import { buildRemoteSniper } from './nest.js';
 import { Puffs, flashQuad } from './puffs.js';
 import { sniperTextures, surfaceMaterial, makeEnv, sharedUniforms, knownRenderer } from './materials.js';
 import { clamp, lerp, smooth } from './geom.js';
+import { PART } from '../animals/species.js';
 
 const RAD = Math.PI / 180, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0);
 /** Seconds of each part: leaving the muzzle, cruise, slowing down, looking at it, leaving again (misses only). */
 const CUT = { hit: [0.28, 0.7, 0.45, 1.1, 0], miss: [0.24, 0.6, 0.34, 0.8, 0.35], blocked: [0.24, 0.6, 0.36, 0.85, 0] }, FINAL = [0.95, 1.9, 1.25, 2.3, 0.8];
 const FUR = { sheep: 0xd8d2c4, polarbear: 0xe6e2d6, arcticfox: 0xe9e8e4, goat: 0xcfc6b4, fox: 0xb5602a, tiger: 0xc4742c, lion: 0xb98a4e, lioness: 0xb98a4e, elephant: 0x77706a, babyelephant: 0x837a74, rhino: 0x78726b, hippo: 0x6d5f5c, pig: 0xd9a79a, piglet: 0xe0b0a4, chicken: 0xd9c7a8, crow: 0x1c1d22, skunk: 0x24221f, gorilla: 0x26242a, penguin: 0x2a2c33, zebra: 0xcfccc4, cow: 0xcabfae, wolf: 0x8a857c, walrus: 0x8a6a56, shark: 0x7c858c, frog: 0x5f7c34, snake: 0x7a6a3c, crocodile: 0x5a5f3c, turtle: 0x6a6a40, peacock: 0x2a5a78, ostrich: 0x3a322c };
-const PART = { head: 'Head shot', neck: 'Neck', body: 'Body', leg: 'Leg', tail: 'Tail' }, STOPPED = { tree: 'tree', rock: 'rock', log: 'log', stump: 'stump', ground: 'ground', water: 'pond' }, KIND = { fir: 'spruce', beech: 'beech', birch: 'birch', oak: 'oak', dead: 'dead tree' };
+const STOPPED = { tree: 'tree', rock: 'rock', log: 'log', stump: 'stump', ground: 'ground', water: 'pond' }, KIND = { fir: 'spruce', beech: 'beech', birch: 'birch', oak: 'oak', dead: 'dead tree' };
 /** 0.004 -> "4 mm", 0.38 -> "38 cm", 2.31 -> "2.3 m", 14.2 -> "14 m" */
 export const fmtDist = d => d < 0.01 ? Math.max(1, Math.round(d * 1000)) + ' mm' : d < 0.995 ? Math.round(d * 100) + ' cm' : d < 10 ? d.toFixed(1) + ' m' : Math.round(d) + ' m';
 const where = m => { const a = Math.abs(m.dx), b = Math.abs(m.dy), h = m.dx < 0 ? 'left' : 'right', v = m.dy > 0 ? 'high' : 'low'; return b < a * 0.3 ? 'too far ' + h : a < b * 0.3 ? 'too ' + v : `${v} and ${h}`; };
@@ -52,7 +53,7 @@ export function createBulletCam({ world, pipeline, camera, audio = null, ui = nu
   }
   function words() {
     const r = J.r, m = r.miss, name = J.animal?.species?.name || 'animal', far = Math.round(r.range) + ' m'; let title, sub, tone = J.kind, big, small;
-    if (r.hit) { const h = r.hit, extra = r.ricochets ? ', off a bounce' : r.pierced?.length ? ', through a ' + (STOPPED[r.pierced[0].kind] || 'tree') : ''; big = PART[h.part] || 'Hit'; small = far + extra; title = h.kind === 'decoy' ? 'Just a copy' : big; sub = h.kind === 'decoy' ? `${far}. The real one is laughing.` : `${name}, ${small}`; if (h.kind === 'decoy') { tone = 'bad'; big = 'Just a copy'; } }
+    if (r.hit) { const h = r.hit, extra = r.ricochets ? ', off a bounce' : r.pierced?.length ? ', through a ' + (STOPPED[r.pierced[0].kind] || 'tree') : ''; big = PART[h.part]?.say || 'Hit'; small = far + extra; title = h.kind === 'decoy' ? 'Just a copy' : big; sub = h.kind === 'decoy' ? `${far}. The real one is laughing.` : `${name}, ${small}`; J.hard = h.kind !== 'decoy' && !!PART[h.part]?.bounce; if (J.hard) tone = 'bad'; if (h.kind === 'decoy') { tone = 'bad'; big = 'Just a copy'; } }
     else if (J.kind === 'miss') { big = fmtDist(m.dist); small = where(m); title = 'Missed by ' + big; sub = small[0].toUpperCase() + small.slice(1); }
     else { const s = r.stop, k = s ? s.kind === 'tree' ? KIND[map.trees?.find(t => t.id === s.id)?.kind] || 'tree' : STOPPED[s.kind] || s.kind : 'sky'; const gone = m && m.dist >= 14; title = !s ? 'Nothing but sky' : s.kind === 'ground' ? 'You shot the ground' : s.kind === 'water' ? 'You shot the pond' : `You shot a${/^[aeiou]/.test(k) ? 'n' : ''} ${k}`; big = m ? fmtDist(m.dist) : k[0].toUpperCase() + k.slice(1); small = m ? gone ? 'off target' : s?.kind === 'ground' ? 'short' : `short, stopped by the ${k}` : ''; sub = m ? gone ? `${big} from the ${name.toLowerCase()}` : `${big} short of the ${name.toLowerCase()}` : ''; }
     J.txt = { title, sub, tone, big, small }; u.uTone.value.set(...(J.kind === 'hit' ? tone === 'bad' ? [1, 0.45, 0.36] : [1, 0.86, 0.52] : [0.97, 0.98, 1]));
@@ -115,7 +116,7 @@ export function createBulletCam({ world, pipeline, camera, audio = null, ui = nu
 
       // ---- events
       const mark = (k, on, fn) => { if (on && !J.mark[k]) { J.mark[k] = 1; fn(); } }; while (K && J.passes && J.pi < J.passes.length && J.s > J.passes[J.pi]) { J.pi++; audio?.bulletCam?.('pass'); }
-      if (K) { mark('touch', hold, () => { if (J.kind === 'miss') { audio?.bulletCam?.('miss'); } else { audio?.bulletCam?.(J.kind === 'hit' ? 'hit' : 'miss'); if (J.kind === 'hit') burst(J.point, J.nrm, 'animal'); else if (J.r.stop) burst(J.point, J.nrm, J.r.stop.kind); } }); mark('say', tau > tc + 0.12, () => ui?.caption?.({ title: J.txt.title, sub: J.txt.sub, tone: J.txt.tone })); mark('out', J.kind === 'miss' && tau >= J.tE - 0.02 && J.r.stop && J.L - J.sC <= 45, () => { const s = J.r.stop; burst(V3(s.x, s.y, s.z), V3(s.nx, s.ny, s.nz), s.kind); }); }
+      if (K) { mark('touch', hold, () => { if (J.kind === 'miss') { audio?.bulletCam?.('miss'); } else { audio?.bulletCam?.(J.kind === 'hit' && !J.hard ? 'hit' : 'miss'); if (J.hard) audio?.play?.('deflect', { gain: 1.2 }); if (J.kind === 'hit') burst(J.point, J.nrm, J.hard ? 'rock' : 'animal'); else if (J.r.stop) burst(J.point, J.nrm, J.r.stop.kind); } }); mark('say', tau > tc + 0.12, () => ui?.caption?.({ title: J.txt.title, sub: J.txt.sub, tone: J.txt.tone })); mark('out', J.kind === 'miss' && tau >= J.tE - 0.02 && J.r.stop && J.L - J.sC <= 45, () => { const s = J.r.stop; burst(V3(s.x, s.y, s.z), V3(s.nx, s.ny, s.nz), s.kind); }); }
       smoke.update(dt * (hold ? 0.55 : 0.8)); tufts.update(dt * 0.45); bits.update(dt * 0.5);
 
       // ---- lens

@@ -8,11 +8,14 @@ export const TIPS = [
   'Hold your breath for a steady shot. Remember to start again afterwards.',
   'A running deer needs a lead of about one deer.',
   'The giraffe knows it is not hidden. Please do not bring it up.',
-  'The turtle earns more points a second than the giraffe. We call it danger pay.',
+  'A turtle in its shell rolls downhill until there is no more hill. Shooting at it makes it faster.',
   'Two hits at the same moment are settled like adults: with pistols.',
   'Some animals bring copies of themselves. Shooting a copy costs 50 points.',
   'Birds leave when something big walks underneath them. Take the hint.',
-  'A head shot counts as two hits. The animal only noticed one.',
+  'Head or heart and it is over at once. The heart is right behind the front leg.',
+  'Tails grow back. Shooting one does not end anything.',
+  'The hippo is bulletproof. Its eyes, ears and bottom are not.',
+  'The elephant is paid double. The elephant has earned it.',
   'Whispering is also talking. So is laughing at the elephant.',
   'A bullet needs an eighth of a second to get there. Aim at the near future.',
   'After half a minute every scope sees heat. After three quarters it rains lead.',
@@ -44,7 +47,7 @@ export const HOWTO = [
   ['Be the animal', 'You get four random ones and a few seconds to choose. Everyone else picks an upgrade for the rifle.'],
   ['Run', 'You get a head start. Your map shows every nest, and an orange line means that one sees you. Sit still and the crows give you away. After half a minute the snipers get heat scopes, then buckshot.'],
   ['Shut up', 'The animal\'s microphone is live. Say a word and everybody hears a cow, exactly where you are.'],
-  ['Shoot, watch, argue', 'Right mouse button or Space for the scope, left to fire, R for the next nest. Every shot gets a replay and a measurement. Two hits at once are settled in the gulag.'],
+  ['Shoot, watch, argue', 'Right mouse button or Space for the scope, left to fire, R for the next nest. Head or heart ends it at once, a leg makes it limp, a tail does nothing. Two hits at once are settled in the gulag.'],
 ];
 export const HOWTO_SCORE = 'The animal scores for every second it survives. Snipers score for every hit. Then someone else has to be the animal.';
 

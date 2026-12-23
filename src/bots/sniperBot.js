@@ -4,8 +4,8 @@ import { createShot, leadPoint } from '../sniper/ballistics.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 export const SKILL = { // spot: how fast something is noticed; err: aim error in radians once settled; settle: seconds until settled
-  easy:   { spot: 0.45, err: 0.0085, first: 0.024, settle: 2.6, delay: [0.9, 2.4], swing: 1.5, lead: 0.55, bolt: 1.35 },
-  normal: { spot: 0.8,  err: 0.0052, first: 0.016, settle: 1.9, delay: [0.5, 1.5], swing: 2.2, lead: 0.8,  bolt: 1.15 },
+  easy:   { spot: 0.45, err: 0.0078, first: 0.024, settle: 2.6, delay: [0.9, 2.4], swing: 1.5, lead: 0.55, bolt: 1.35 },
+  normal: { spot: 0.8,  err: 0.0046, first: 0.016, settle: 1.9, delay: [0.5, 1.5], swing: 2.2, lead: 0.8,  bolt: 1.15 },
   hard:   { spot: 1.4,  err: 0.0030, first: 0.010, settle: 1.2, delay: [0.2, 0.8], swing: 3.2, lead: 0.97, bolt: 1.0 },
 };
 export const BOT_NAMES = ['Grandpa Karel', 'Nearsighted Ned', 'Steady Eddie', 'Auntie Mira', 'Two-Beer Tom', 'Professor Boom', 'Sergeant Oops', 'Quiet Kate', 'Lucky Lubosh', 'Cousin Radek'];
@@ -49,7 +49,7 @@ export class SniperBot {
     if (!clear) { m.sure = Math.max(0, m.sure - dt * 0.55); m.x += m.vx * dt; m.z += m.vz * dt; return; }
     const v = Math.hypot(t.vx, t.vz), size = Math.sqrt(t.sp.len * t.sp.h) / d * 60, hide = Math.max(0, 1 - this.map.grassAt(s.x, s.z) * 0.9 / Math.max(0.2, t.sp.h * (1 - 0.35 * s.cr))), off = Math.abs(wrap(Math.atan2(dx, dz) - this.yaw)), focus = off < 0.08 ? 2.2 : off < 0.35 ? 1.1 : off < 0.9 ? 0.4 : 0.08;
     const rate = this.K.spot * clear * clamp(size, 0.6, 2.6) * (0.28 + Math.min(1.7, v * 0.26)) * (0.25 + 0.75 * hide) * Math.pow(clamp(s.vis, 0.02, 1), 1.4) * (s.act === ACT.SWING || s.act === ACT.FLY ? 0.75 : 1) * focus * (t.kind === 'prey' ? 1 : 0.85) * (1 + Math.min(1.2, this.age / 28)) * (this.tipped > 0 && t.kind === 'prey' ? 3 : 1) * (this.late?.heat && t.kind === 'prey' ? 2.5 : 1); // the longer it takes, the better they know where to look
-    m.sure = Math.min(1.3, m.sure + rate * dt * 1.6); m.x = b.x; m.y = b.y; m.z = b.z; m.vx = t.vx; m.vz = t.vz; m.last = t.now || 0; }
+    const q = t.T.aim?.(e, this.aims) || b; m.sure = Math.min(1.3, m.sure + rate * dt * 1.6); m.x = q.x; m.y = q.y; m.z = q.z; m.vx = t.vx; m.vz = t.vz; m.last = t.now || 0; }
   choose(targets) { let best = null; for (const t of targets) { const m = this.seen.get(t.id); if (!m || m.wrong) continue; const s = m.sure + (this.track?.id === t.id ? 0.35 : 0); if (m.sure > 0.35 && (!best || s > best.s)) best = { s, t, m }; } if (!best) { this.track = null; return; } const { t, m } = best; if (!this.track || this.track.id !== t.id) { this.track = { id: t.id, time: 0, fireAt: undefined }; this.ex = (this.rnd() - 0.5) * this.K.first * 2; this.ey = (this.rnd() - 0.5) * this.K.first * 1.4; } Object.assign(this.track, { x: m.x, y: m.y, z: m.z, vx: m.vx, vz: m.vz, sure: m.sure, last: m.last, clear: m.clear }); }
   /** That was wildlife or a clone: leave it alone for a while. */
   ignore(id) { const m = this.seen.get(id); if (m) m.wrong = true; if (this.track?.id === id) this.track = null; }

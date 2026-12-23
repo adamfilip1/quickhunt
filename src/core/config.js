@@ -1,6 +1,6 @@
 // Shared tuning. Pure data, Node-safe.
 export const GAME = 'Hunt and Shoot';
-export const VERSION = 3;               // bump when the network format changes
+export const VERSION = 4;               // bump when the network format changes
 export const MAX_SNIPERS = 10, MIN_SNIPERS = 3;
 
 export const DEFAULTS = {
@@ -54,12 +54,12 @@ export const SNIPER = {
 
 /** The longer the hunt, the better the rifles. Times are for a hunt of 60 s, other lengths scale. Everybody sees it coming on the clock. */
 export const LATE = {
-  heat: 30,             // s: heat scopes. The animal glows through leaves, a dot shows where to aim, the bolt is quicker and bullets fly faster
-  buck: 45,             // s: buckshot. Every shot is a handful of bullets
+  heat: { tiny: 20, small: 25, medium: 30, large: 30, huge: 30 },   // s, by the size of the animal: the small ones are hard enough to hit. Heat scopes: the animal glows through leaves, a dot shows where to aim, the bolt is quicker and bullets fly faster
+  buck: { tiny: 30, small: 37, medium: 45, large: 45, huge: 45 },   // s: buckshot. Every shot is a handful of bullets
   bolt: 0.8, speed: 1.4, pellets: 8, spread: 0.0052,   // spread in radians: a circle of about 0.8 m at 80 m
 };
-/** Seconds into the hunt when a step begins. */
-export const lateAt = (key, huntSeconds) => LATE[key] * huntSeconds / 60;
+/** Seconds into the hunt when a step begins, for this animal. */
+export const lateAt = (key, huntSeconds, sp) => LATE[key][sp?.size || 'medium'] * huntSeconds / 60;
 
 export const DISPUTE_WINDOW = 1;       // two different snipers hit within this many seconds -> gulag. Also when the second bullet finds the animal already dead: who killed it?
 export const DISPUTE_EARLY = [0.8, 0.35], DISPUTE_MAX = 2;   // the same for hits that do not end the hunt: animals with up to three lives, and tougher ones (they take hits all the time). At most two of those in a round

@@ -1,7 +1,7 @@
 // The referee. Runs on one player's computer (the host) and writes the shared match state `m`, which everybody else only reads.
 // Pure logic with an injected clock, so tools/sim.mjs can play hundreds of matches in Node.
 import { PHASE, DEFAULTS, SCORE, DISPUTE_WINDOW, DISPUTE_EARLY, DISPUTE_MAX, DUEL, MAX_SNIPERS, VERSION } from './config.js';
-import { SPECIES, PART } from '../animals/species.js';
+import { SPECIES, PART, worth } from '../animals/species.js';
 import { merge, deal, AUGMENT_BY_ID } from './augments.js';
 import { BOT_NAMES } from '../bots/sniperBot.js';
 
@@ -93,8 +93,8 @@ export class MatchHost {
       case 'miss': if (r) { this.stat(from).miss += Math.min(50, +a[1] || 0); } break;
       case 'wrong': if (r && m.ph === PHASE.HUNT) { this.stat(from).wrong++; this.add(from, SCORE.wrongAnimal); } break;
       case 'talk': if (m.ph === PHASE.HUNT) { this.stat(m.y).talk++; for (const p of m.P) if (p[P.ST] === ST.HUNT && p[P.AUG].includes('snitch')) this.add(p[P.ID], merge(p[P.AUG]).talkPay); } break;
-      case 'hit': this.claims.set(from + ':' + a[0], { by: from, shot: a[0], t: +a[1] || this.now(), part: PART[a[2]] ? a[2] : 'body', dist: +a[3] || 0, gold: a[4] | 0, rico: a[5] | 0 }); this.settle(from + ':' + a[0]); break;
-      case 'ack': { const k = a[0] + ':' + a[1]; this.acks.set(k, { ok: !!a[2], why: a[3], hp: a[4] | 0, dead: !!a[5] }); if (a[2] && a[4] > 2) this.tough = true; if (a[5]) this.deadAt = this.now(); this.settle(k); break; }
+      case 'hit': this.claims.set(from + ':' + a[0], { by: from, shot: a[0], t: +a[1] || this.now(), part: PART[a[2]] ? a[2] : 'body', dist: +a[3] || 0, gold: a[4] | 0, rico: a[5] | 0, dmg: +a[6] || 1 }); this.settle(from + ':' + a[0]); break;
+      case 'ack': { const k = a[0] + ':' + a[1]; this.acks.set(k, { ok: !!a[2], why: a[3], hp: a[4] | 0, dead: !!a[5], took: a[6] | 0 }); if (a[2] && a[4] > 2) this.tough = true; if (a[5]) this.deadAt = this.now(); this.settle(k); break; }
       case 'gone': if (from === m.y || a[0]) { if (!this.killAt && m.ph === PHASE.HUNT) { this.killAt = this.now(); const last = this.good.at(-1); m.K = last ? [last.by, last.shot, last.part, Math.round(last.dist)] : null; this.dirty = true; } } break; // the donkey finally fell over
       case 'dend': this.duelEnd(a[0], a[1], from); break;
     }
@@ -103,8 +103,9 @@ export class MatchHost {
   pick(id, i) { const m = this.m; if (m.ph !== PHASE.PICK || m.sp >= 0 || !(i >= 0 && i < 4)) return; m.sp = m.O[i]; m.z = Math.round(Math.max(this.now() + 700, Math.min(m.z, m.a + 7000))); this.dirty = true; } // a moment for the others to finish choosing their augments
 
   settle(key) {
-    const c = this.claims.get(key), k = this.acks.get(key), m = this.m; if (!c || !k || c.done) return; c.done = true; const kill = this.good.at(-1), late = !k.ok && k.why === 'dead' && !!this.killAt && !!kill && kill.by !== c.by && Math.abs(kill.t - c.t) <= DISPUTE_WINDOW * 1000; /* two bullets at the same moment, one of them a blink too late */ if (!k.ok && !late) return; const r = this.row(c.by); if (!r) return; const sp = SPECIES[m.sp], x = merge(r[P.AUG]), st = this.stat(c.by); st.hits++; if (c.part === 'head') st.heads++; st.far = Math.max(st.far, c.dist); this.roundHits[c.by] = (this.roundHits[c.by] || 0) + 1;
-    let pts = sp.bounty * PART[c.part].pts * (c.part === 'head' ? x.head : 1) * (this.good.length ? 1 : x.first) * x.points * (c.gold ? 5 : 1) * (c.rico ? x.bounce : 1) * (k.dead ? x.final : 1); if (c.dist >= SCORE.longShotM) pts += SCORE.longShot; if (k.dead) pts += SCORE.finalHit; pts = Math.round(pts); this.add(c.by, pts); const g = { by: c.by, shot: c.shot, t: c.t, pts, part: c.part, dist: c.dist };
+    const c = this.claims.get(key), k = this.acks.get(key), m = this.m; if (!c || !k || c.done) return; c.done = true; const Z = PART[c.part], hurts = Z.kill || Z.dmg * c.dmg >= 1, kill = this.good.at(-1), late = hurts && !k.ok && k.why === 'dead' && !!this.killAt && !!kill && kill.by !== c.by && Math.abs(kill.t - c.t) <= DISPUTE_WINDOW * 1000; /* two bullets at the same moment, one of them a blink too late */ if (!k.ok && !late) return; const r = this.row(c.by); if (!r) return; const sp = SPECIES[m.sp], x = merge(r[P.AUG]), st = this.stat(c.by), head = c.part === 'head' || c.part === 'eye', took = late ? kill.took || 1 : k.took;
+    let pts = worth(sp, c.part, took) * (head ? x.head : 1) * (this.good.length ? 1 : x.first) * x.points * (c.gold ? 5 : 1) * (c.rico ? x.bounce : 1) * (k.dead ? x.final : 1); if (!took && !late) { this.add(c.by, pts); return; } /* a tail, an ear, a leg: a few points and nothing to argue about */
+    st.hits++; if (head) st.heads++; st.far = Math.max(st.far, c.dist); this.roundHits[c.by] = (this.roundHits[c.by] || 0) + 1; if (c.dist >= SCORE.longShotM) pts += SCORE.longShot; if (k.dead) pts += SCORE.finalHit; pts = Math.round(pts); this.add(c.by, pts); const g = { by: c.by, shot: c.shot, t: c.t, pts, part: c.part, dist: c.dist, took };
     if (k.dead && !this.killAt) { this.killAt = this.now(); m.K = [c.by, c.shot, c.part, Math.round(c.dist)]; this.dirty = true; }
     const last = k.dead || this.killAt, other = m.o.gulag && m.ph === PHASE.HUNT /* news from somebody with a slow line may come when the round is long over */ && (last || m.D.length < DISPUTE_MAX) && [...this.good].reverse().find(h => h.by !== c.by && !h.used && Math.abs(h.t - c.t) <= (last ? DISPUTE_WINDOW : DISPUTE_EARLY[this.tough ? 1 : 0]) * 1000 && this.row(h.by)?.[P.ST] === ST.HUNT); this.good.push(g); if (other && r[P.ST] === ST.HUNT) this.dispute(other, g);
   }

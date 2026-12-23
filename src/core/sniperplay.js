@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { PHASE, SNIPER, ACT, LATE, lateAt, DAZE } from './config.js';
 import { P, ST } from './match.js';
 import { merge, actives, GEAR_KEYS, AUGMENT_BY_ID } from './augments.js';
-import { SPECIES } from '../animals/species.js';
+import { SPECIES, PART, SKIN } from '../animals/species.js';
 import { packShot, unpackShot, simFor } from '../sniper/ballistics.js';
 import { createSniperView } from '../sniper/view.js';
 
@@ -22,7 +22,7 @@ export class SniperPlay {
   /** Augments changed (picked this round), or the rifles got better. */
   refresh() { const me = this.G.session.me; if (!me || !this.view) return; this.mods = this.build(me); this.view.setMods(this.mods); }
   /** 0 the start, 1 heat scopes, 2 buckshot. */
-  step(m, now) { if (m.ph !== PHASE.HUNT) return 0; const t = (now - m.a) / 1000, H = m.o.huntSeconds; return t >= lateAt('buck', H) ? 2 : t >= lateAt('heat', H) ? 1 : 0; }
+  step(m, now) { if (m.ph !== PHASE.HUNT) return 0; const t = (now - m.a) / 1000, H = m.o.huntSeconds, sp = SPECIES[m.sp]; return t >= lateAt('buck', H, sp) ? 2 : t >= lateAt('heat', H, sp) ? 1 : 0; }
 
   update(dt, time) {
     const { session: s, input: I, stage, cam, world, audio, map, ui } = this.G, m = s.m, me = s.me, view = this.view, now = s.now(); if (!view || !me) return; const live = me[P.ST] === ST.HUNT, hunt = m.ph === PHASE.HUNT && live, awake = this.stun <= 0 && this.moving <= 0, control = I.active && (I.locked || I.free) && live, late = this.step(m, now); this.stun = Math.max(0, this.stun - dt); this.moveCd = Math.max(0, this.moveCd - dt); for (const g of Object.values(this.gear)) g.cd = Math.max(0, g.cd - dt);
@@ -44,7 +44,7 @@ export class SniperPlay {
   /** The bullet has arrived somewhere. */
   report(f) {
     const { session: s, stage, ui, audio } = this.G, R = f.sim.result, id = f.shot.id, t = q => Math.round(f.clock + q.t * 1000); const h = R.hit; if (f.sim.sims) { for (const q of f.sim.sims) if (q.result.stop) stage.impact(q.result.stop, true); } else if (R.stop) stage.impact(R.stop); if (f.shot.mods.boom && R.stop) this.G.world.fx.boom({ x: R.stop.x, y: R.stop.y, z: R.stop.z }, 0.75), audio.play('explosion', { at: R.stop, gain: 0.7, rate: 1.3 }); const at = h || R.stop; if (at) s.send('land', Math.round(at.x * 10) / 10, Math.round(at.z * 10) / 10);
-    if (h?.kind === 'prey') { s.send('hit', id, t(h), h.part, Math.round(R.range * 10) / 10, f.shot.mods.golden ? 1 : 0, R.ricochets, this.mods.dmg * (f.sim.struck >= 4 ? 2 : 1), this.mods.slow); this.G.world.fx.impact({ x: h.x, y: h.y, z: h.z }, { x: h.nx, y: h.ny, z: h.nz }, 'animal'); audio.play('hitAnimal', { at: { x: h.x, y: h.y, z: h.z } }); }
+    if (h?.kind === 'prey') { s.send('hit', id, t(h), h.part, Math.round(R.range * 10) / 10, f.shot.mods.golden ? 1 : 0, R.ricochets, this.mods.dmg * (f.sim.struck >= 4 ? 2 : 1), this.mods.slow, f.shot.mods.pellets ? 1 : 0); const hard = PART[h.part]?.bounce; this.G.world.fx.impact({ x: h.x, y: h.y, z: h.z }, { x: h.nx, y: h.ny, z: h.nz }, hard ? 'rock' : 'animal'); audio.play(hard ? 'deflect' : 'hitAnimal', { at: { x: h.x, y: h.y, z: h.z } }); }
     else if (h) { s.send('wrong', id, h.targetId); ui.feed({ kind: 'wrong', me: true, text: 'shot one of the copies', points: -50 }); audio.play('sadTrombone', { gain: 0.6 }); }
     else { s.send('miss', id, R.miss ? Math.round(R.miss.dist * 100) / 100 : 0); if (!this.G.cam.active && this.mods.auto && R.miss) ui.toast('Missed by ' + (R.miss.dist < 1 ? Math.round(R.miss.dist * 100) + ' cm' : R.miss.dist.toFixed(1) + ' m'), 1.2); }
   }
@@ -82,10 +82,10 @@ export class SniperPlay {
     if (verb === 'playdead') ui.feed({ kind: 'down', who: SPECIES[s.m.sp].name, text: 'is down', points: 0 });
   }
   /** My hit was confirmed by the animal's owner. */
-  confirmed(ok, why, dead) { const { ui, audio } = this.G; if (ok) { audio.play('hitMarker'); if (this.mods.mark) this.markT = this.mods.mark; } else { audio.play('deflect'); ui.toast({ rage: 'It liked that. Now it is faster', armor: 'It slid right off', shell: 'Nobody home', deflect: 'Bounced off the spikes', stubborn: 'It refuses to die', dead: 'It was already dead. Allegedly' }[why] || 'No effect', 1.8); } }
+  confirmed(ok, why, took, part) { const { ui, audio } = this.G; if (ok) { audio.play(took ? 'hitMarker' : 'hitAnimal', { gain: took ? 1 : 0.6 }); if (this.mods.mark) this.markT = this.mods.mark; if (!took) ui.toast({ leg: 'In the leg. It limps for a moment', tail: 'That was only the tail', ear: 'That was only an ear' }[part] || 'Only a scratch', 1.8); } else { audio.play('deflect'); ui.toast(SKIN[why]?.tip || { inside: 'Nobody home', crack: 'The shell is broken! Now it is just a slow lunch', rage: 'It liked that. Now it is faster', armor: 'It slid right off', deflect: 'Bounced off the spikes', stubborn: 'It refuses to die', dead: 'It was already dead. Allegedly' }[why] || 'No effect', 1.8); } }
 
   drawHud() {
-    const { session: s, ui, input: I } = this.G, m = s.m, me = s.me, V = this.view?.state, H = this.hud, now = s.now(); if (!V || !me) return; const sp = m.sp >= 0 ? SPECIES[m.sp] : null; H.time = Math.max(0, (m.z - now) / 1000); H.round = m.r + 1; H.rounds = m.R; H.prey = { name: s.name(m.y), species: this.known ? sp?.id : undefined, lives: this.lives }; H.points = me[P.PTS]; H.scoped = V.scoped; H.zoom = V.zoom; H.breath = V.breath; H.holding = V.holding; const full = SNIPER.boltTime * this.mods.bolt; H.bolt = V.canFire ? 1 : Math.max(0, Math.min(0.99, 1 - V.boltT / full)); const act = actives(me[P.AUG]); H.augments = me[P.AUG].filter(a => !act.includes(a)); H.late = this.late; H.clock = m.ph === PHASE.HUNT ? { t: (now - m.a) / 1000, total: m.o.huntSeconds, marks: [lateAt('heat', m.o.huntSeconds), lateAt('buck', m.o.huntSeconds)] } : null; H.stun = this.stun;
+    const { session: s, ui, input: I } = this.G, m = s.m, me = s.me, V = this.view?.state, H = this.hud, now = s.now(); if (!V || !me) return; const sp = m.sp >= 0 ? SPECIES[m.sp] : null; H.time = Math.max(0, (m.z - now) / 1000); H.round = m.r + 1; H.rounds = m.R; H.prey = { name: s.name(m.y), species: this.known ? sp?.id : undefined, lives: this.lives }; H.points = me[P.PTS]; H.scoped = V.scoped; H.zoom = V.zoom; H.breath = V.breath; H.holding = V.holding; const full = SNIPER.boltTime * this.mods.bolt; H.bolt = V.canFire ? 1 : Math.max(0, Math.min(0.99, 1 - V.boltT / full)); const act = actives(me[P.AUG]); H.augments = me[P.AUG].filter(a => !act.includes(a)); H.late = this.late; H.clock = m.ph === PHASE.HUNT ? { t: (now - m.a) / 1000, total: m.o.huntSeconds, marks: [lateAt('heat', m.o.huntSeconds, sp), lateAt('buck', m.o.huntSeconds, sp)] } : null; H.stun = this.stun;
     H.gear = [{ id: 'move', key: 'R', name: 'Next nest', icon: 'swap', state: this.moving > 0 ? 'active' : this.moveCd > 0 ? 'cooldown' : 'ready', left: this.moveCd, total: MOVE_CD * this.mods.legs }, ...act.map((id, i) => { const A = AUGMENT_BY_ID[id], g = this.gear[id] || { cd: 0, used: 0 }, out = A.active.uses && g.used >= A.active.uses; return { id, key: GEAR_KEYS[i], name: A.name, icon: A.icon, tier: A.tier, state: out ? 'used' : g.cd > 0 ? 'cooldown' : 'ready', left: g.cd, total: A.active.cd, count: A.active.uses ? A.active.uses - g.used : 0 }; })];
     for (const q of this.sounds) q.angle = wrap(V.yaw - q.base); H.sounds = this.sounds; H.players = m.P.filter(r => r[P.ID] !== s.id).map(r => ({ id: r[P.ID], name: r[P.NAME], points: r[P.PTS], state: ['hunting', 'gulag', 'benched', 'gone', 'animal'][r[P.ST]] })); this.idle = V.scoped ? 0 : this.idle || now; H.hint = (!V.scoped && (taught.get('scope') < 3 || now - this.idle > 6000) ? '[RMB] Right click or [Space] to look through the scope' : V.scoped && taught.get('shot') < 3 ? '[LMB] Left click to shoot [Shift] hold your breath [Wheel] zoom' : ''); H.locked = I.locked || I.free; ui.hud(H);
   }
