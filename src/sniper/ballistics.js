@@ -1,4 +1,4 @@
-// Fair Game - ballistics. Pure JS: no three.js, no DOM, runs in Node and in the browser.
+// Quick Hunt - ballistics. Pure JS: no three.js, no DOM, runs in Node and in the browser.
 //
 // A bullet is a point under gravity (no drag, so every client gets the same answer from the same shot).
 // ShotSim moves it in short exact parabola steps, asks the map for solids and the animals for their real posed surface,

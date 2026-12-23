@@ -35,12 +35,12 @@ export function title(ctx) {
   const how = howto(() => help(false)), helpB = button('How to play', () => help(true), { plain: true }); show(how.el, false);
   const thanks = on => { flag(el, 'is-how', on); show(cr.el, on); if (on) cr.focus(); else crB.focus(); }, cr = credits(() => thanks(false)), crB = button('Credits', () => thanks(true), { plain: true }); show(cr.el, false);
   const el = h('section.fg-s.fg-title', null,
-    h('h1', { 'aria-label': 'Fair Game', onpointerdown: e => { if (art.shoot(e.clientX, e.clientY)) ctx.sfx('shot'); } }, art.el),
+    h('h1', { 'aria-label': 'Quick Hunt', onpointerdown: e => { if (art.shoot(e.clientX, e.clientY)) ctx.sfx('shot'); } }, art.el),
     h('p.fg-title__line', null, 'One of you is the animal. The rest of you brought rifles.'), note,
     h('div.fg-title__form', null, h('label.fg-f', null, 'Your name', name), main, solo),
     h('div.fg-title__more', null, codeRow, fresh, helpB, button('Settings', () => ctx.openSettings(), { plain: true }), crB), how.el, cr.el);
   // somebody has used the sign for practice
-  const old = [[24, 118], [249, 61], [338, 322], [412, 226], [66, 292]]; let k = 0, t0 = 0;
+  const old = [[24, 118], [249, 61], [338, 344], [412, 248], [66, 314]]; let k = 0, t0 = 0;
   const stop = tick(t => { t0 = t0 || t; while (k < old.length && t - t0 > 350 + k * k * 110) art.hit(...old[k++]); return k >= old.length; });
   name.value = ctx.values().name || '';
   return { el, destroy: stop, keydown: e => !how.el.hidden ? how.keydown(e) : !cr.el.hidden && cr.keydown(e), update(n) {

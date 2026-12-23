@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fair Game server: serves the game folder and relays rooms at /ws. One process, everything in memory, no accounts,
+// Quick Hunt server: serves the game folder and relays rooms at /ws. One process, everything in memory, no accounts,
 // nothing about players is written to a log. The only dependency is `ws`. See README.md for how to put it online.
 //
 //   PORT=8080 node server/server.js
@@ -276,7 +276,7 @@ export async function start({ port = 8080, root = path.join(HERE, '..'), origins
   let WebSocketServer; try { ({ WebSocketServer } = await import('ws')); } catch { throw new Error('The package "ws" is missing. Run this once: npm install --prefix server'); }
   const relay = createRelay(), files = createFiles(path.resolve(root)), allowed = origins.split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
   const server = http.createServer((req, res) => {
-    if (req.url.split('?')[0] === '/ws') { res.writeHead(426, { 'content-type': 'text/plain', upgrade: 'websocket', 'access-control-allow-origin': '*' }); return res.end('Fair Game relay: connect with a WebSocket.'); }
+    if (req.url.split('?')[0] === '/ws') { res.writeHead(426, { 'content-type': 'text/plain', upgrade: 'websocket', 'access-control-allow-origin': '*' }); return res.end('Quick Hunt relay: connect with a WebSocket.'); }
     files(req, res);
   });
   server.keepAliveTimeout = 120000; server.headersTimeout = 125000;     // longer than the proxies in front of us
@@ -297,7 +297,7 @@ export async function start({ port = 8080, root = path.join(HERE, '..'), origins
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   try {
     const game = await start({ port: +(process.env.PORT || 8080), root: process.env.GAME_DIR || path.join(HERE, '..'), origins: process.env.ORIGINS || '' });
-    console.log(`Fair Game is running: http://localhost:${game.port}`);
+    console.log(`Quick Hunt is running: http://localhost:${game.port}`);
     let stopping = false;
     for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { if (stopping) process.exit(1); stopping = true; console.log('Stopping. Players reconnect by themselves when the server is back.'); await game.close(); process.exit(0); });
   } catch (e) { console.error(e.code === 'EADDRINUSE' ? `Port ${process.env.PORT || 8080} is in use. Try another one: PORT=8081 node server/server.js` : e.message); process.exit(1); }

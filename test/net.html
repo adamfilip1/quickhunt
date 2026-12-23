@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Net test</title>
+<style>body{margin:0;font:15px/1.5 system-ui;background:#16201a;color:#dfe8dc}canvas{display:block;width:100%;height:55vh;background:#22302a}pre{margin:12px;white-space:pre-wrap}</style></head>
+<body><canvas id="c"></canvas><pre id="info">connecting...</pre>
+<!-- By hand: open this page in several tabs with the same #code and move the mouse; click = event.
+     ?kind=ws|p2p|room|solo  &server=wss://...  &relays=wss://a,wss://b  &fake=name (pretend to be hosted on claude.ai)  &name=Pepa  &refuse=id (no direct line to this player) -->
+<script type="module">
+import { connect, createBuffer, createClock, createRing, packer, readCode, writeCode } from '../src/net/net.js';
+const q = new URLSearchParams(location.search), info = document.getElementById('info'), canvas = document.getElementById('c'), log = window.log = [], list = k => (q.get(k) || '').split(',').filter(Boolean);
+if (q.get('fake')) { const { createFakeHub } = await import('../src/net/fake-room.js'); window.fake = createFakeHub({ channel: q.get('fake') }).client(); window.claude = window.fake.claude; addEventListener('pagehide', () => window.fake.close()); }
+window.refuse = new Set(list('refuse'));
+const net = window.net = await connect({ kind: q.get('kind') || 'auto', code: readCode(), name: q.get('name') || '', server: q.get('server') || undefined, relays: list('relays'), refuse: id => window.refuse.has(id), create: q.has('create') || undefined, onStatus: s => log.push(['status', s.state, s.kind, s.reason]) });
+writeCode(net.code);
+for (const type of ['join', 'leave']) net.on(type, (p, why) => log.push([type, p.id, why])); net.on('host', id => log.push(['host', id]));
+const ring = window.ring = createRing(net), clock = createClock(), POSE = packer({ x: 0.001, y: 0.001 }), me = { x: Math.random(), y: Math.random() }, tracks = new Map(), sparks = [], row = [], out = []; window.events = [];
+canvas.onpointermove = e => { me.x = e.offsetX / canvas.clientWidth; me.y = e.offsetY / canvas.clientHeight; }; canvas.onclick = () => ring.push('click', Math.round(me.x * 1000), Math.round(me.y * 1000));
+net.on('host', () => clock.follow());
+net.on('state', (p, c) => { if (c.t && p.id === net.hostId) clock.sample(c.t); if (c.p) { let b = tracks.get(p.id); if (!b) tracks.set(p.id, b = createBuffer({ size: 2 })); if (POSE.floats(c.p, row)) b.push(p.state.pt, row); } });
+setInterval(() => { net.set({ p: POSE.pack(me), pt: Math.round(clock.now()), ...(net.hostId === net.id ? { t: Math.round(clock.now()) } : {}) }); for (const p of net.peers.values()) for (const [, type, ...data] of ring.drain(p)) { events.push([p.id, type, ...data]); sparks.push([data[0], data[1], performance.now()]); } }, 50);
+function draw() {
+  const w = canvas.width = canvas.clientWidth, h = canvas.height = canvas.clientHeight, g = canvas.getContext('2d'), t = clock.now() - 140; g.font = '14px system-ui';
+  for (const p of net.peers.values()) { let x = me.x, y = me.y; if (!p.me) { if (!tracks.get(p.id)?.at(t, out)) continue; [x, y] = out; } g.globalAlpha = p.online ? 1 : 0.35; g.fillStyle = p.me ? '#ffd166' : p.away ? '#888' : '#7ad7b0'; g.beginPath(); g.arc(x * w, y * h, 9, 0, 7); g.fill(); g.fillText((p.state.name || p.id) + (p.id === net.hostId ? ' (host)' : ''), x * w + 14, y * h + 5); }
+  g.globalAlpha = 1; g.strokeStyle = '#fff'; for (const [x, y, at] of sparks) { const age = performance.now() - at; if (age < 600) { g.beginPath(); g.arc(x / 1000 * w, y / 1000 * h, age / 12, 0, 7); g.stroke(); } }
+  info.textContent = `${net.kind}  #${net.code}  ${net.status.state} ${net.status.detail}\nme ${net.id}, host ${net.hostId}, ${net.peers.size} players${net.links ? ', links ' + JSON.stringify(net.links()) : ''}\n` + [...net.peers.values()].map(p => `${p.id} ${p.online ? 'online' : 'offline'}${p.away ? ' away' : ''} ${JSON.stringify(p.state)}`).join('\n');
+  window.__ready = true; requestAnimationFrame(draw);
+}
+draw();
+</script></body></html>

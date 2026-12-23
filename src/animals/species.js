@@ -1,4 +1,4 @@
-// Fair Game - every animal the hunted player can be dealt. Pure data, safe to import in Node and in the browser.
+// Quick Hunt - every animal the hunted player can be dealt. Pure data, safe to import in Node and in the browser.
 // Speeds are metres per second: [sneak, trot (default move), sprint (while stamina lasts)].
 // hp   = bullets it takes with 3 snipers on the field (scaled up for more snipers, see hpFor()).
 // pps  = points per second survived. bounty = points a sniper gets per body hit. Hard animals pay more per second.

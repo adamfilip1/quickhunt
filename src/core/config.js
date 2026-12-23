@@ -1,5 +1,5 @@
 // Shared tuning. Pure data, Node-safe.
-export const GAME = 'Fair Game';
+export const GAME = 'Quick Hunt';
 export const VERSION = 1;               // bump when the network format changes
 export const MAX_SNIPERS = 10, MIN_SNIPERS = 3;
 

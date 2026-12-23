@@ -1,4 +1,4 @@
-// Fair Game - start here. Loads the forest, runs the frame loop and moves everybody from the title screen to the podium.
+// Quick Hunt - start here. Loads the forest, runs the frame loop and moves everybody from the title screen to the podium.
 import * as THREE from 'three';
 import { createUI } from './ui/ui.js';
 import { resultText } from './ui/copy.js';
@@ -34,7 +34,7 @@ const say = (progress, label) => ui.screen('loading', { progress, label });
 // ---- start ---------------------------------------------------------------------------------------------------------------------------
 async function boot() {
   say(0.02, 'Waking up the forest'); let createAudio = silentAudio, createMic = silentMic; try { [{ createAudio }, { createMic }] = await Promise.all([import('./audio/audio.js'), import('./audio/mic.js')]); } catch (e) { console.warn('no sound', e); } G.audio = createAudio(); G.mic = createMic({ onSyllable: s => { if (G.role === 'prey') G.prey.speak(s.loud, s.pitch); }, onLevel: (l, t) => ui.mic(l, t) });
-  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }); } catch { ui.screen('waiting', { title: 'This browser cannot draw the forest', sub: 'Fair Game needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari, with hardware acceleration switched on.' }); return; } G.renderer = renderer; renderer.info.autoReset = false; G.camera = new THREE.PerspectiveCamera(50, 1, 0.08, 900);
+  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }); } catch { ui.screen('waiting', { title: 'This browser cannot draw the forest', sub: 'Quick Hunt needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari, with hardware acceleration switched on.' }); return; } G.renderer = renderer; renderer.info.autoReset = false; G.camera = new THREE.PerspectiveCamera(50, 1, 0.08, 900);
   G.quality = Q.get('q') || (ui.values().quality !== 'auto' ? ui.values().quality : guess(renderer)); G.map = await loadMap('assets/map/hollow.json'); say(0.08, 'Planting trees'); G.pipeline = createPipeline(renderer, { quality: G.quality }); resize();
   G.world = await createWorld({ renderer, map: G.map, quality: G.quality, onProgress: (f, l) => say(0.08 + f * 0.8, l || 'Planting trees') }); for (const n of G.map.nests) { const o = buildNest({ patchMaterial: m => G.world.patchMaterial(m), seed: n.id + 1 }); o.position.set(n.x, n.y, n.z); o.rotation.y = n.yaw; G.world.addDynamic(o, { still: true }); }
   say(0.92, 'Loading the rifles'); await Promise.race([preloadSniper(), new Promise(r => setTimeout(r, 6000))]).catch(() => {}); G.input = new Input(canvas); G.input.onUnlock = () => { if (G.input.active && !ui.needsMouse && G.session && !G.quietUnlock) ui.settings(true); G.quietUnlock = false; };

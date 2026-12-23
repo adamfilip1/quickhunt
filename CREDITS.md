@@ -1,6 +1,6 @@
 # Credits
 
-Fair Game is built from its own code and from work that other people have given away. Thank you.
+Quick Hunt is built from its own code and from work that other people have given away. Thank you.
 
 ## Animals and their voices: CC BY-SA 3.0
 

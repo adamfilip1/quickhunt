@@ -1,4 +1,4 @@
-# Putting Fair Game online
+# Putting Quick Hunt online
 
 The game is a folder of plain files. There is nothing to build. Pick one of three ways; the game notices by itself how
 players can be connected (see `src/net/README.md`). Share the address with the code at the end: `https://.../#wkrf`.

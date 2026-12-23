@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Serves Fair Game and relays its rooms. One file, no database, no accounts.",
+  "description": "Serves Quick Hunt and relays its rooms. One file, no database, no accounts.",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "engines": { "node": ">=20" },

@@ -196,7 +196,7 @@ function drawDecals() {
   const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1024, 512) : Object.assign(document.createElement('canvas'), { width: 1024, height: 512 }), x = c.getContext('2d'); x.clearRect(0, 0, 1024, 512); x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillStyle = '#d9d3c0'; x.font = '600 74px Georgia, "Times New Roman", serif'; x.fillText('Venator', 256, 62); x.font = '500 40px Arial, sans-serif'; x.fillText('4-12 x 56', 256, 130);
   x.font = '600 40px Arial, sans-serif'; ['12', '10', '8', '6', '4'].forEach((s, i) => { const u = 60 + i * 130; x.fillText(s, u, 214); x.fillRect(u - 2, 232, 4, 9); });
-  x.fillStyle = 'rgba(214,208,190,.82)'; x.font = '500 52px Georgia, "Times New Roman", serif'; x.fillText('FAIR GAME  Cal. 7x64', 380, 306); x.font = '500 40px Georgia, serif'; x.fillText('\u2720 CZ 26 \u2720', 200, 414); return c;
+  x.fillStyle = 'rgba(214,208,190,.82)'; x.font = '500 52px Georgia, "Times New Roman", serif'; x.fillText('QUICK HUNT  Cal. 7x64', 380, 306); x.font = '500 40px Georgia, serif'; x.fillText('\u2720 CZ 26 \u2720', 200, 414); return c;
 }
 
 /**
