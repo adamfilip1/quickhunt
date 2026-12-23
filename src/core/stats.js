@@ -12,7 +12,7 @@ const people = n => n === 1 ? '1 člověk' : n < 5 ? n + ' lidé' : n + ' lidí'
 
 /** The match moved on. Called on every computer. @param frame ms a frame takes here, if known */
 export function phase(s, m, { frame = 0, quality = '' } = {}) {
-  if (m.ph === PHASE.LOBBY || !m.P?.length) return; const real = m.P.filter(r => !r[P.BOT] && r[P.ST] !== ST.AWAY).length, host = s.isHost, together = real > 1;
+  if (m.ph === PHASE.LOBBY || m.ph === PHASE.KIT || !m.P?.length) return; const real = m.P.filter(r => !r[P.BOT] && r[P.ST] !== ST.AWAY).length, host = s.isHost, together = real > 1;
   if (s.me) count('hral', 'Zahrál si aspoň jednu hru');
   if (m.ph === PHASE.PICK && m.r === 0 && first(m.id + ':start') && host) { count(together ? 'hra/s-kamarady' : 'hra/sam-s-boty', together ? 'Začala hra s kamarády' : 'Začala hra jednoho člověka s boty', true); count('lidi-ve-hre/' + real, 'Hru začalo: ' + people(real), true); }
   if (m.ph === PHASE.RESULT && m.S && first(m.id + ':' + m.r)) {
@@ -29,5 +29,6 @@ export function phase(s, m, { frame = 0, quality = '' } = {}) {
 /** I am in a lobby. invited: I came through somebody's link. alone(): is nobody else here? */
 export function joined(kind, invited, alone) { if (kind === 'solo') return; if (!invited) { count('lobby/zalozil', 'Založil lobby pro kamarády', true); return; } let n = 0; const t = setInterval(() => { const a = alone(); if (a === null) clearInterval(t); else if (!a) { clearInterval(t); count('pozvanka/pripojen', 'Přišel přes pozvánku a spojil se s ostatními'); } else if (++n > 25) { clearInterval(t); count('pozvanka/nikdo-tam-nebyl', 'Přišel přes pozvánku, ale s nikým se nespojil'); } }, 1000); }
 export const augment = id => count('augment/' + id, 'Vybraný augment', true);
+export const kit = id => count('schopnost/' + id, 'Vybraná schopnost střelce', true);
 export const microphone = on => on ? count('mikrofon', 'Zapnul si mikrofon') : trouble('mikrofon');
 export const loaded = () => count('nacteno', 'Hra se načetla'), failed = trouble; export { note };

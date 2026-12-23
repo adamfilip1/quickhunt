@@ -1,6 +1,6 @@
 // Shared tuning. Pure data, Node-safe.
 export const GAME = 'Hunt and Shoot';
-export const VERSION = 4;               // bump when the network format changes
+export const VERSION = 5;               // bump when the network format changes
 export const MAX_SNIPERS = 10, MIN_SNIPERS = 3;
 
 export const DEFAULTS = {
@@ -14,9 +14,10 @@ export const DEFAULTS = {
   bots: true,           // empty nests are filled by bots ...
   minSnipers: 3,        // ... up to this many snipers. With bots off only people play
   gulag: true, voice: true, augments: true,
+  kitSeconds: 18,       // to pick what Space does, once per match
 };
 
-export const PHASE = { LOBBY: 0, PICK: 1, HIDE: 2, HUNT: 3, SHOWDOWN: 4, RESULT: 5, PODIUM: 6 };
+export const PHASE = { LOBBY: 0, PICK: 1, HIDE: 2, HUNT: 3, SHOWDOWN: 4, RESULT: 5, PODIUM: 6, KIT: 7 };   // KIT comes first: everybody picks what Space does
 
 /** What the animal is doing. Drives the animation. */
 export const ACT = { MOVE: 0, AIR: 1, CLIMB: 2, SWING: 3, BURROW: 4, BALL: 5, PLAYDEAD: 6, SPECIAL: 7, DEAD: 8, FLY: 9, ROLL: 10, SHELL: 11, SLIDE: 12, SWIM: 13, REST: 14 };
@@ -26,7 +27,7 @@ export const AGILE = {
   turn: 1.45, accel: 1.6, brake: 2.2,      // times what the species has by itself
   stamina: 1.5, rest: 5,                   // sprint lasts longer, a full breath takes 5 s
   dodge: { dur: 0.3, cost: 0.07, cd: { tiny: 1.3, small: 1.2, medium: 1.0, large: 0.9, huge: 1.0 }, dist: { tiny: 1.7, small: 2.1, medium: 2.8, large: 3.8, huge: 3.8 } },   // E: a hop sideways without turning first. The bigger the target, the more it needs
-  crows: { within: 5, after: 7, again: 4.5, late: 30, every: [5.5, 3] },   // who stays inside a circle of 5 m for 7 s gets crows overhead, and everybody can see those. After 30 s they follow wherever it runs
+  crows: { within: 6, after: 5, again: 3.5, glow: 8.5, late: 30, every: [5.5, 3] },   // camping: who stays inside a circle of 6 m (less for slow ones) for 5 s gets crows overhead and earns nothing until it leaves, after 8.5 s everybody sees it through everything. After 30 s of the hunt the crows follow wherever it runs
   tired: { from: 30, to: 60, speed: 0.84, breath: 0.45, rest: 2.6, dodge: 2.2 },   // from half a minute on an animal runs out of legs: slower, less breath, longer between two dodges
 };
 

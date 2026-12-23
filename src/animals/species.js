@@ -78,6 +78,7 @@ export const PART = {
   body:  { pts: 1,    dmg: 1, say: 'Body', feed: '' },
   soft:  { pts: 1.5,  dmg: 1, say: 'Soft spot', feed: 'where it is soft' },
   blast: { pts: 1,    dmg: 1, say: 'Boom', feed: 'with something large' },
+  fire:  { pts: 0.8,  dmg: 1, say: 'Toasted', feed: 'with fire' },
   leg:   { pts: 0.4,  dmg: 0.5, limp: 3.5, say: 'Leg', feed: 'in the leg' },
   tail:  { pts: 0.15, dmg: 0, say: 'Just the tail', feed: 'in the tail' },
   trunk: { pts: 0.15, dmg: 0, say: 'Just the trunk', feed: 'in the trunk' },

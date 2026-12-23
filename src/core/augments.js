@@ -5,7 +5,7 @@
 export const baseMods = () => ({
   bolt: 1, sway: 1, breath: 1, speed: 1, points: 1, head: 1, final: 1, pierce: 0, ricochet: 0, bounce: 2, dmg: 1, slow: 0, fan: 0, boom: 0,
   hear: 1, early: 0, duelHp: 0, duelPay: 1, talkPay: 0, lead: 0, first: 1, mark: 0, legs: 1, thermal: 0, steer: 0, crows: 0,
-  call: 0, trap: 0, flare: 0, freeze: 0, strike: 0, auto: 0,
+  call: 0, trap: 0, flare: 0, freeze: 0, strike: 0, meteor: 0, auto: 0,
 });
 const MUL = new Set(['bolt', 'sway', 'breath', 'speed', 'points', 'head', 'final', 'hear', 'duelPay', 'first', 'legs']), MAX = new Set(['bounce', 'dmg', 'fan', 'boom', 'slow', 'thermal', 'lead', 'steer', 'crows', 'mark', 'auto']);
 
@@ -40,6 +40,7 @@ export const AUGMENTS = [
   { id: 'boomtips',   tier: 3, icon: 'spread',    name: 'Explosive tips',  desc: 'Bullets blow up where they land. Close is finally close enough.', mods: { boom: 1 } },
   { id: 'headlights', tier: 3, icon: 'lights',       name: 'Headlights',      desc: 'The animal freezes for 2 seconds. You know the look.', active: { cd: 22 }, mods: { freeze: 1 } },
   { id: 'airstrike',  tier: 3, icon: 'boom',      name: 'Air support',     desc: 'Mark a spot. Three seconds later twelve shells fall on it. Once a round.', active: { cd: 0, uses: 1 }, mods: { strike: 1 } },
+  { id: 'meteor',     tier: 3, icon: 'meteor',    name: 'Act of God',      desc: 'Order a meteorite and aim it yourself. It needs a moment to get here. Once a round.', active: { cd: 0, uses: 1 }, mods: { meteor: 1 } },
 ];
 export const AUGMENT_BY_ID = Object.fromEntries(AUGMENTS.map(a => [a.id, a]));
 /** Which keys the active ones sit on, in the order somebody got them. */

@@ -10,6 +10,7 @@ export const TIPS = [
   'The giraffe knows it is not hidden. Please do not bring it up.',
   'A turtle in its shell rolls downhill until there is no more hill. Shooting at it makes it faster.',
   'Two hits at the same moment are settled like adults: with pistols.',
+  'Camping is punished. By crows, by zero points, and by whoever brought the molotov.',
   'Some animals bring copies of themselves. Shooting a copy costs 50 points.',
   'Birds leave when something big walks underneath them. Take the hint.',
   'Head or heart and it is over at once. The heart is right behind the front leg.',
@@ -45,15 +46,15 @@ export const CUES = [
 /** How to play: four steps, drawn in art.js. */
 export const HOWTO = [
   ['Be the animal', 'You get four random ones and a few seconds to choose. Everyone else picks an upgrade for the rifle.'],
-  ['Run', 'You get a head start. Your map shows every nest, and an orange line means that one sees you. Sit still and the crows give you away. After half a minute the snipers get heat scopes, then buckshot.'],
+  ['Run', 'You get a head start. Your map shows every nest, and an orange line means that one sees you. Sit still for 5 seconds and the crows give you away, and you earn nothing. After half a minute the snipers get heat scopes, then buckshot.'],
   ['Shut up', 'The animal\'s microphone is live. Say a word and everybody hears a cow, exactly where you are.'],
-  ['Shoot, watch, argue', 'Right mouse button or Space for the scope, left to fire, R for the next nest. Head or heart ends it at once, a leg makes it limp, a tail does nothing. Two hits at once are settled in the gulag.'],
+  ['Shoot, watch, argue', 'Right mouse button for the scope, left to fire, R for the next nest, Space for the trick you picked. Head or heart ends it at once, a leg makes it limp, a tail does nothing. Two hits at once are settled in the gulag.'],
 ];
 export const HOWTO_SCORE = 'The animal scores for every second it survives. Snipers score for every hit. Then someone else has to be the animal.';
 
 /** Key list in the pause panel. The lead edits this when a binding changes. [keys, what it does]; keys in the icon form of keys() in parts.js. */
 export const KEYS = {
-  Sniper: [['Mouse', 'Aim'], ['RMB Space', 'Look through the scope and back'], ['LMB', 'Shoot'], ['Wheel', 'Zoom'], ['Shift', 'Hold your breath'], ['R', 'Move to the next free nest'], ['F G', 'Use your gadgets']],
+  Sniper: [['Mouse', 'Aim'], ['RMB C', 'Look through the scope and back'], ['LMB', 'Shoot'], ['Wheel', 'Zoom'], ['Shift', 'Hold your breath'], ['R', 'Move to the next free nest'], ['Space', 'Your trick: what you picked before the first round'], ['F G', 'Use your gadgets']],
   Animal: [['W A S D', 'Move'], ['Shift', 'Sprint'], ['C', 'Crouch and sneak'], ['E', 'Dodge the way you are pushing'], ['Space', 'Special ability'], ['Mouse', 'Look around']],
   Everyone: [['M', 'Sound off and on'], ['\u2212 +', 'Quieter, louder'], ['Esc', 'This panel']],
   Gulag: [['W A S D', 'Move'], ['LMB', 'Shoot'], ['R', 'Reload'], ['C', 'Crouch'], ['Shift', 'Sprint']],

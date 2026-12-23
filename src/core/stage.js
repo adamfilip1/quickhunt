@@ -31,7 +31,7 @@ export class Stage {
 
   /** Every frame, before bullets fly and cameras decide. */
   update(session, dt, time) {
-    const now = session.now(), m = session.m, s = session.preyState(); this.state = null;
+    const now = session.now(), m = session.m, s = session.preyState(); this.state = null; this.owner = m?.y;
     if (this.prey) { if (s) { const q = { ...s, now: performance.now() }; this.hist.push(q); while (this.hist.length > 2 && q.now - this.hist[0].now > KEEP) this.hist.shift(); this.state = q; this.applyPrey(q, time); } else this.prey.root.visible = false; }
     if (m) { if (this.preyId) this.crowd(this.herd, session.clones.map(c => ({ at: c })), () => this.preyId, dt, time); }
     const B = this.benders; B.length = 0; if (this.state && this.prey) B.push({ x: this.state.x, z: this.state.z, r: this.prey.radius * 1.1, strength: this.state.act === ACT.SWING || this.state.act === ACT.FLY ? 0 : 1 }); for (const l of [this.herd, this.wild]) for (const e of l) if (e.model && B.length < 8) B.push({ x: e.state.x, z: e.state.z, r: e.model.radius, strength: 1 }); this.world.setBenders(B); this.leaves(dt); this.fly(dt);
@@ -48,6 +48,8 @@ export class Stage {
   /** Put the animal back to where it was at a moment (performance.now() ms), for the bullet cam. */
   poseAt(ms, time) { const H = this.hist; if (!this.prey || !H.length) return null; let i = H.length - 1; while (i > 0 && H[i].now > ms) i--; const a = H[i], b = H[Math.min(H.length - 1, i + 1)], u = b.now > a.now ? Math.min(1, Math.max(0, (ms - a.now) / (b.now - a.now))) : 0; const q = this.past ||= freshState(); for (const k in q) q[k] = typeof a[k] === 'number' && k !== 'act' && k !== 'hang' ? a[k] + (k === 'yaw' ? wrap(b[k] - a[k]) : b[k] - a[k]) * u : a[k]; this.applyPrey(q, time ?? ms / 1000); return q; }
 
+  /** The hunted animals that can be seen on this screen: [{ id: player, model, state }] */
+  get preys() { return this.prey && this.state ? [{ id: this.owner, model: this.prey, state: this.state }] : []; }
   target(id, kind, model, state) { return { id, kind, bounds: { x: state.x, y: state.y - (state.sink || 0) + (state.act === ACT.SWING ? -model.height * 0.5 : model.height * 0.5), z: state.z, r: model.radius + 0.25 }, hitTest: (...a) => model.hitTest(...a), closest: (...a) => model.closest(...a) }; }
   /** What bullets can hit right now. */
   targets() { const t = []; if (this.prey && this.state && this.state.act !== ACT.BURROW) t.push(this.target('prey', 'prey', this.prey, this.state)); this.herd.forEach((e, i) => { if (e.model) t.push(this.target('c' + i, 'decoy', e.model, e.state)); }); return t; }

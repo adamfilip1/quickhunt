@@ -3,10 +3,11 @@
 import { PHASE, DEFAULTS, SCORE, DISPUTE_WINDOW, DISPUTE_EARLY, DISPUTE_MAX, DUEL, MAX_SNIPERS, VERSION } from './config.js';
 import { SPECIES, PART, worth } from '../animals/species.js';
 import { merge, deal, AUGMENT_BY_ID } from './augments.js';
+import { KITS, KIT_BY_ID, BOT_KITS } from './kits.js';
 import { BOT_NAMES } from '../bots/sniperBot.js';
 
 /** Columns of a player row in m.P */
-export const P = { ID: 0, NAME: 1, LOOK: 2, BOT: 3, PTS: 4, ST: 5, NEST: 6, AUG: 7 };
+export const P = { ID: 0, NAME: 1, LOOK: 2, BOT: 3, PTS: 4, ST: 5, NEST: 6, AUG: 7, KIT: 8 };
 /** What a player is doing (P.ST) */
 export const ST = { HUNT: 0, GULAG: 1, BENCH: 2, AWAY: 3, PREY: 4 };
 /** Columns of a duel row in m.D */
@@ -38,7 +39,7 @@ export class MatchHost {
   }
   /** Two people called the same would be hard to tell apart: the second one gets a number. */
   named(id, name) { const n = name || 'Hunter', taken = new Set(this.m.P.filter(r => r[P.ID] !== id).map(r => r[P.NAME])); let k = 2; if (!taken.has(n)) return n; while (taken.has(n + ' ' + k)) k++; return n + ' ' + k; }
-  join(p) { const m = this.m; if (m.P.length > MAX_SNIPERS + 5) return; m.P.push([p.id, this.named(p.id, p.name), p.look | 0, 0, 0, ST.HUNT, this.freeNest(), []]); this.base[p.id] = 0; if (m.q.length) { m.q.push(p.id); m.R = m.q.length; } this.dirty = true; }
+  join(p) { const m = this.m; if (m.P.length > MAX_SNIPERS + 5) return; m.P.push([p.id, this.named(p.id, p.name), p.look | 0, 0, 0, ST.HUNT, this.freeNest(), [], KITS[Math.floor(this.rnd() * KITS.length)].id]); this.base[p.id] = 0; if (m.q.length) { m.q.push(p.id); m.R = m.q.length; } this.dirty = true; }
   freeNest() { const taken = new Set(this.m.P.map(r => r[P.NEST])); for (const n of this.map.nestOrder(10, this.m.vr)) if (!taken.has(n)) return n; return this.map.nestOrder(10, this.m.vr)[Math.floor(this.rnd() * 10)]; }
   leave(r) { this.before.set(r[P.ID], r[P.ST]); r[P.ST] = ST.AWAY; r[P.NEST] = -1; this.dirty = true; const id = r[P.ID]; for (const d of this.m.D) if (!d[D.OVER] && (d[D.A] === id || d[D.B] === id)) this.duelEnd(d[D.ID], d[D.A] === id ? d[D.B] : d[D.A]); if (this.m.y === id && [PHASE.PICK, PHASE.HIDE, PHASE.HUNT].includes(this.m.ph)) this.finishHunt('left'); }
 
@@ -46,14 +47,14 @@ export class MatchHost {
   settings(o) { if (this.m.ph === PHASE.LOBBY) { this.m.o = { ...this.m.o, ...o }; this.dirty = true; } }
   start() {
     const m = this.m, o = m.o, hs = this.humans; if (!hs.length || m.ph !== PHASE.LOBBY && m.ph !== PHASE.PODIUM) return false; this.reset(); m.id = Math.floor(this.rnd() * 1e6); m.vr = 0; m.D = []; m.K = m.S = m.A = null; m.r = -1;
-    m.P = []; for (const p of hs.slice(0, MAX_SNIPERS + 1)) m.P.push([p.id, this.named(p.id, p.name), p.look | 0, 0, 0, ST.HUNT, -1, []]); const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    this.names = shuffle([...BOT_NAMES]); this.fillBots(); const ids = shuffle(hs.map(p => p.id)); m.q = []; for (let l = 0; l < o.laps; l++) { if (ids.length > 1) m.q.push(...ids); else { const b = m.P.filter(r => r[P.BOT]).map(r => r[P.ID]); m.q.push(ids[0], b[0], ids[0], b[1 % b.length]); } } m.R = m.q.length; this.nextRound(); return true;
+    m.P = []; for (const p of hs.slice(0, MAX_SNIPERS + 1)) m.P.push([p.id, this.named(p.id, p.name), p.look | 0, 0, 0, ST.HUNT, -1, [], '']); const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    this.names = shuffle([...BOT_NAMES]); this.fillBots(); const ids = shuffle(hs.map(p => p.id)); m.q = []; for (let l = 0; l < o.laps; l++) { if (ids.length > 1) m.q.push(...ids); else { const b = m.P.filter(r => r[P.BOT]).map(r => r[P.ID]); m.q.push(ids[0], b[0], ids[0], b[1 % b.length]); } } m.R = m.q.length; this.kitted = new Set(); this.phase(PHASE.KIT, (o.kitSeconds || 18) * 1000); return true;
   }
   /** Bots man the empty nests; they go as soon as friends turn up. */
-  fillBots() { const m = this.m, here = m.P.filter(r => !r[P.BOT] && r[P.ST] !== ST.AWAY).length, want = m.o.bots === false ? (here < 2 ? 1 : 0) : Math.max(here < 2 ? 1 : 0, m.o.minSnipers + 1 - here); let bots = m.P.filter(r => r[P.BOT]); while (bots.length > want) { const b = bots.pop(); if (m.q.slice(m.r).includes(b[P.ID])) break; m.P.splice(m.P.indexOf(b), 1); } let i = 0; while (bots.length < want && i < 12) { const id = 'bot' + i++; if (this.row(id)) continue; const b = [id, (this.names ||= [...BOT_NAMES])[i % BOT_NAMES.length], i - 1, 1, 0, ST.HUNT, -1, []]; m.P.push(b); bots.push(b); } }
+  fillBots() { const m = this.m, here = m.P.filter(r => !r[P.BOT] && r[P.ST] !== ST.AWAY).length, want = m.o.bots === false ? (here < 2 ? 1 : 0) : Math.max(here < 2 ? 1 : 0, m.o.minSnipers + 1 - here); let bots = m.P.filter(r => r[P.BOT]); while (bots.length > want) { const b = bots.pop(); if (m.q.slice(m.r).includes(b[P.ID])) break; m.P.splice(m.P.indexOf(b), 1); } let i = 0; while (bots.length < want && i < 12) { const id = 'bot' + i++; if (this.row(id)) continue; const b = [id, (this.names ||= [...BOT_NAMES])[i % BOT_NAMES.length], i - 1, 1, 0, ST.HUNT, -1, [], BOT_KITS[i % BOT_KITS.length]]; m.P.push(b); bots.push(b); } }
   nextRound() {
     const m = this.m; m.r++; while (m.r < m.q.length) { const r = this.row(m.q[m.r]); if (r && r[P.ST] !== ST.AWAY) break; m.r++; } m.R = m.q.length; if (m.r >= m.q.length) { this.podium(); return; }
-    this.fillBots(); m.y = m.q[m.r]; m.sp = -1; m.K = m.S = null; m.D = []; this.claims.clear(); this.acks.clear(); this.good = []; this.killAt = 0; this.deadAt = 0; this.tough = false; this.roundHits = {}; this.base = Object.fromEntries(m.P.map(p => [p[P.ID], p[P.PTS]]));
+    this.fillBots(); m.y = m.q[m.r]; m.sp = -1; m.K = m.S = null; m.D = []; this.claims.clear(); this.acks.clear(); this.good = []; this.killAt = 0; this.deadAt = 0; this.camped = 0; this.tough = false; this.roundHits = {}; this.base = Object.fromEntries(m.P.map(p => [p[P.ID], p[P.PTS]]));
     m.O = this.dealSpecies(); const snipers = m.P.filter(r => r[P.ID] !== m.y && r[P.ST] !== ST.AWAY); const nests = this.map.nestOrder(Math.min(10, Math.max(3, snipers.length)), m.vr).slice(); for (let i = nests.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [nests[i], nests[j]] = [nests[j], nests[i]]; } snipers.forEach((r, i) => { r[P.NEST] = nests[i % nests.length]; r[P.ST] = ST.HUNT; }); const y = this.row(m.y); y[P.NEST] = -1; y[P.ST] = ST.PREY; this.phase(PHASE.PICK, m.o.pickSeconds * 1000);
   }
   /** Four animals nobody has seen in this match yet: one big, one small, two in between, all with different tricks. Big ones are rarer on purpose, and better. */
@@ -70,6 +71,7 @@ export class MatchHost {
   tick() {
     const m = this.m, t = this.now(); if (m.ph === PHASE.LOBBY) return; const here = this.humans; if (!here.length) return; const all = here.every(p => this.skips.has(p.id));
     switch (m.ph) {
+      case PHASE.KIT: if (t >= m.z) { for (const r of m.P) if (!KIT_BY_ID[r[P.KIT]]) r[P.KIT] = KITS[Math.floor(this.rnd() * KITS.length)].id; this.nextRound(); } break;
       case PHASE.PICK: if (m.sp < 0 && t >= m.z) this.pick(m.y, Math.floor(this.rnd() * 4)); if (m.sp >= 0 && t >= m.z) this.phase(PHASE.HIDE, m.o.hideSeconds * 1000); break;
       case PHASE.HIDE: if (t >= m.z) this.phase(PHASE.HUNT, m.o.huntSeconds * 1000); break;
       case PHASE.HUNT: if (this.deadAt && !this.killAt && t > this.deadAt + 1500) this.killAt = t; if (this.killAt && t >= this.killAt + DISPUTE_WINDOW * 1000 + 400) this.finishHunt('shot'); else if (!this.killAt && t >= m.z) this.finishHunt('time'); break;
@@ -87,6 +89,8 @@ export class MatchHost {
     switch (type) {
       case 'pick': if (from === m.y) this.pick(from, a[0] | 0); break;
       case 'aug': if (r && AUGMENT_BY_ID[a[0]] && [PHASE.PICK, PHASE.HIDE].includes(m.ph) && this.rolls[from] !== m.r) { this.rolls[from] = m.r; if (!r[P.AUG].includes(a[0])) { r[P.AUG] = [...r[P.AUG], a[0]].slice(-8); this.dirty = true; } } break;
+      case 'kit': if (r && KIT_BY_ID[a[0]]) { this.set(from, P.KIT, a[0]); if (a[1] && m.ph === PHASE.KIT) { (this.kitted ||= new Set()).add(from); if (this.humans.every(p => this.kitted.has(p.id))) { m.z = Math.round(Math.min(m.z, this.now() + 900)); this.dirty = true; } } } break;
+      case 'camp': if (from === m.y && m.ph === PHASE.HUNT) this.camped = Math.max(this.camped || 0, Math.min(m.o.huntSeconds, +a[0] || 0)); break;
       case 'skip': this.skips.add(from); break;
       case 'nest': if (r && !m.P.some(q => q[P.NEST] === a[0]) && this.map.nests[a[0]]) this.set(from, P.NEST, a[0]); break;
       case 'shot': if (r) this.stat(from).shots++; break;
@@ -114,7 +118,7 @@ export class MatchHost {
   duelEnd(id, winner) { const m = this.m, d = m.D.find(d => d[D.ID] === id); if (!d || d[D.OVER] || (winner !== d[D.A] && winner !== d[D.B])) return; const loser = winner === d[D.A] ? d[D.B] : d[D.A]; d[D.OVER] = 1; d[D.WINNER] = winner; const w = this.row(winner), l = this.row(loser); if (w && w[P.ST] === ST.GULAG) w[P.ST] = ST.HUNT; if (l && l[P.ST] === ST.GULAG) l[P.ST] = ST.BENCH; this.add(winner, d[D.POT] + SCORE.duelBonus * merge(w?.[P.AUG]).duelPay); this.dirty = true; }
 
   finishHunt(why) {
-    const m = this.m, t = this.killAt || this.now(), hunted = m.ph === PHASE.HUNT || this.killAt; const sec = hunted ? Math.max(0, Math.min(m.o.huntSeconds, (t - m.a) / 1000)) : 0, sp = SPECIES[m.sp]; const died = why === 'shot'; if (sp && hunted) { this.add(m.y, sec * sp.pps + (why === 'time' ? SCORE.surviveBonus : 0)); this.stat(m.y).best = Math.max(this.stat(m.y).best, sec); }
+    const m = this.m, t = this.killAt || this.now(), hunted = m.ph === PHASE.HUNT || this.killAt; const sec = hunted ? Math.max(0, Math.min(m.o.huntSeconds, (t - m.a) / 1000)) : 0, sp = SPECIES[m.sp]; const died = why === 'shot'; if (sp && hunted) { this.add(m.y, Math.max(0, sec - (this.camped || 0)) * sp.pps + (why === 'time' ? SCORE.surviveBonus : 0)); this.stat(m.y).best = Math.max(this.stat(m.y).best, sec); }
     this.last = { sec: Math.round(sec * 10) / 10, why: died ? 1 : why === 'time' ? 0 : 2 }; if (m.D.some(d => !d[D.OVER])) this.phase(PHASE.SHOWDOWN, 60000); else this.result();
   }
   result() { const m = this.m; let n = m.r + 1; while (n < m.q.length && this.row(m.q[n])?.[P.ST] === ST.AWAY) n++; m.S = [this.last?.sec || 0, this.last?.why || 0, m.P.map(r => [r[P.ID], r[P.PTS] - (this.base[r[P.ID]] || 0), this.roundHits[r[P.ID]] || 0]), m.q[n] || null]; const fromShowdown = m.ph === PHASE.SHOWDOWN; this.phase(PHASE.RESULT, m.o.resultSeconds * 1000 + (fromShowdown ? 3400 : m.K ? FINAL_CAM : 0)); }   // time for the last replay, or for the winner of the duel to celebrate

@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { button, key, keyText, ruler, picture, chip } from './parts.js';
 import { SPECIES_BY_ID, hpFor, SKIN } from '../animals/species.js';
 import { AUGMENT_BY_ID } from '../core/augments.js';
+import { KIT_BY_ID } from '../core/kits.js';
 import { TIER, CUES } from './copy.js';
 
 /** Whole seconds left, orange and audible at the end. */
@@ -65,6 +66,15 @@ export function pickAugment(ctx) {
     const k = (d.species || []).join() + '|' + (d.owned || []).join(); if (k !== sig) { sig = k; maybe.replaceChildren(...(d.species || []).map(id => h('li', null, picture(id), h('span', null, SPECIES_BY_ID[id]?.name || id)))); own.replaceChildren(...(d.owned || []).map(id => chip(id, (d.owned || []).length > 10 ? 'is-tiny' : ''))); }
     show(roll, d.rerolls !== undefined); roll.disabled = !(d.rerolls > 0) || c.done; text(roll.label, d.rerolls > 1 ? `Deal again (${d.rerolls} left)` : 'Deal again');
   } };
+}
+
+/** 'pickKit' { options[6], seconds, last?: what I had last time, chosen? }: once, before the first round */
+export function pickKit(ctx) {
+  const c = choosing(ctx, { headline: 'What does your Space bar do?', event: 'kit', make(id, i, d) {
+    const k = KIT_BY_ID[id]; return h('button.fg-card.fg-kit', { type: 'button', 'data-sfx': 'none', 'aria-label': `${i + 1}: ${k.name}. ${k.desc}` }, h('span.fg-tag.fg-card__in', null,
+      h('span.fg-card__top', null, h('span', null, d.last === id ? 'last time' : ''), key(i + 1)), h('span.fg-kit__body', null, h('span.fg-kit__i', null, icon(k.icon)), h('span.fg-kit__text', null, h('span.fg-kit__name', null, k.name), h('span', null, k.desc), h('em', null, `every ${k.cd} s`)))));
+  } });
+  c.el.classList.add('fg-kits'); c.hint.idle = 'For whenever you hold a rifle. You keep it the whole match.'; return c;
 }
 
 /** 'waiting' { title, sub?, seconds? } */

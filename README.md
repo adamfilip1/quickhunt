@@ -10,8 +10,12 @@ Rychlá 3D hra do prohlížeče pro partu na Discordu: jeden je zvíře, ostatn�
 
 Hlasitost je vpravo nahoře: `M` vypne zvuk, `−` a `+` ho ztlumí a zesílí.
 
-Puškohled je pravé tlačítko myši nebo mezerník, kolečko přibližuje, Shift zadrží dech, levé tlačítko střílí. `R` přejde do dalšího
-volného hnízda, `F` a `G` použijí vychytávky z augmentů. Po půl minutě vidí puškohledy teplo, po třech čtvrtinách honu se střílí broky.
+Puškohled je pravé tlačítko myši (na touchpadu `C`), kolečko přibližuje, Shift zadrží dech, levé tlačítko střílí. `R` přejde do dalšího
+volného hnízda, `F` a `G` použijí vychytávky z augmentů. **Mezerník** dělá to, co si každý vybere před prvním kolem: molotov, flashbang,
+sonar, pes, espresso nebo klidná ruka. Po půl minutě vidí puškohledy teplo, po třech čtvrtinách honu se střílí broky (u malých zvířat dřív).
+
+Hlava, oko a srdce (hned za přední nohou) zabíjejí na jednu ránu. Noha zvíře na chvíli zpomalí, ocas a uši mu neudělají nic. Hroch je
+neprůstřelný až na oči, uši, břicho a zadek, želvě kulky odráží krunýř. Kdo pět vteřin sedí na místě, nedostává body a prozradí ho vrány.
 
 ## Jak to funguje
 
@@ -31,7 +35,8 @@ v `src/core/stats.js`, jak se to posílá, je v `src/core/count.js`. Na jiné ad
 
 ## Kde co je
 
-`src/core/config.js` čísla a pravidla, `src/animals/species.js` zvířata a schopnosti, `src/core/augments.js` augmenty,
+`src/core/config.js` čísla a pravidla, `src/animals/species.js` zvířata, jejich schopnosti a hit zóny, `src/core/augments.js` augmenty,
+`src/core/kits.js` schopnosti střelců na mezerník,
 `src/world/` les, `src/sniper/` puška a kamera za kulkou, `src/gulag/` hádka a duel, `src/net/` spojení hráčů.
 
 Autoři použitých modelů, textur a zvuků jsou v [`CREDITS.md`](CREDITS.md).

@@ -79,6 +79,17 @@ export const NAMES = {
   deflect:        { g: 'impact', v: 1, max: 3, ref: 20, wet: 0.3 },   // greased, armoured, shell or rolled up: comic "p-toing"
   explosion:      { g: 'impact', v: 0.62, max: 3, ref: 40, wet: 0.6 },   // air strike, explosive tips, an elephant stamping
 
+  // ------------------------------------------------------------------ what shooters throw, blow and drink (core/kits.js) and the meteorite
+  throw:          { g: 'kit', v: 0.8, max: 3, ref: 12 },
+  glass:          { g: 'kit', v: 1, max: 3, ref: 26, wet: 0.35 },     // a molotov lands: glass, then the fuel
+  fire:           { g: 'kit', v: 0.9, max: 3, ref: 14, det: 0.02, loop: true },
+  flash:          { g: 'kit', v: 1, max: 2, ref: 34, wet: 0.5 },
+  sonar:          { g: 'kit', v: 0.8, max: 2, ref: 60, roll: 0.5, wet: 0.4, det: 0 },
+  slurp:          { g: 'kit', v: 0.8, max: 1, wet: 0.05 },            // coffee
+  whistle:        { g: 'kit', v: 0.7, max: 1, ref: 50, wet: 0.45, det: 0 },
+  meteorIn:       { g: 'kit', v: 1, max: 1, wet: 0.2, det: 0 },       // 2.6 s, ends with the impact
+  meteorHit:      { g: 'kit', v: 1, max: 1, ref: 90, roll: 0.5, wet: 0.5, det: 0 },
+
   // ------------------------------------------------------------------ bullet cam (played by audio.bulletCam(), listed for tests)
   camStart:       { g: 'cam', bus: 'cam', v: 1, max: 1, wet: 0, det: 0 },
   camLoop:        { g: 'cam', bus: 'cam', v: 0.8, max: 1, wet: 0, det: 0, loop: true },

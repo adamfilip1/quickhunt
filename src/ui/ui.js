@@ -5,10 +5,10 @@ import { keyText, volumeKnob, fullButton } from './parts.js';
 import { createHud } from './hud.js';
 import { createStore, createSettings } from './settings.js';
 import { loading, title, lobby } from './menus.js';
-import { pickAnimal, pickAugment, waiting, blindfold, dispute, benched, result, podium } from './rounds.js';
+import { pickAnimal, pickAugment, pickKit, waiting, blindfold, dispute, benched, result, podium } from './rounds.js';
 
-const SCREENS = { loading, title, lobby, pickAnimal, pickAugment, waiting, blindfold, dispute, benched, result, podium };
-const NEEDS_MOUSE = new Set(['title', 'lobby', 'pickAnimal', 'pickAugment', 'result', 'podium']);
+const SCREENS = { loading, title, lobby, pickKit, pickAnimal, pickAugment, waiting, blindfold, dispute, benched, result, podium };
+const NEEDS_MOUSE = new Set(['title', 'lobby', 'pickKit', 'pickAnimal', 'pickAugment', 'result', 'podium']);
 const NO_MATCH = new Set(['', 'loading', 'title', 'lobby']);
 
 /**
