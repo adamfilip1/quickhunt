@@ -35,7 +35,7 @@ export function createSettings(ctx) {
   const invert = toggle(x => { set('invert', x); invert.set(x); }, 'Invert up and down'), full = toggle(async x => { try { x ? await document.documentElement.requestFullscreen() : await document.exitFullscreen(); } catch { ctx.toast('Full screen is blocked here'); } }, 'Full screen');
   const quality = choice([['auto', 'auto'], ['low', 'low'], ['medium', 'mid'], ['high', 'high'], ['ultra', 'ultra']], x => { set('quality', x); quality.set(x); }, 'Picture quality'), meter = micMeter();
   const row = (label, ...ctl) => h('div.fg-opt', null, h('span', null, label), ctl), line = (label, k) => row(label, S[k].el, S[k].out);
-  const done = button('Resume', () => ctx.closeSettings(), { main: true, sfx: 'back', key: 'Esc' }), leave = button('Leave match', () => { ctx.closeSettings(); ctx.emit('leave', { from: 'match' }); }, { sfx: 'back' }), title = h('h2'), own = h('ul.fg-own'), ownBox = h('div', null, h('h3', null, 'Your upgrades'), own);
+  const done = button('Resume', () => ctx.closeSettings(), { main: true, sfx: 'back', key: 'Esc' }), leave = button('Leave match', () => ctx.emit('leave', { from: 'match' }), { sfx: 'back' }), title = h('h2'), own = h('ul.fg-own'), ownBox = h('div', null, h('h3', null, 'Your upgrades'), own);
   const sheet = h('div.fg-set', { role: 'dialog', 'aria-label': 'Settings' }, h('div.fg-set__head', null, title, done), ownBox,
     h('div', null, h('h3', null, 'Mouse'), line('Sensitivity', 'sens'), line('Through the scope', 'scopeSens'), row('Invert up and down', invert.el)),
     h('div', null, h('h3', null, 'Sound'), line('Everything', 'master'), line('Shots and animals', 'effects'), line('Music', 'music')),

@@ -10,7 +10,7 @@ export class PreyPlay {
   constructor(G) { this.G = G; this.ctl = null; this.yaw = 0; this.pitch = -0.18; this.dist = 5; this.shake = 0; this.seen = 0; this.turn = 0; this.pts = []; this.aims = []; this.eyes = []; this.tmp = new THREE.Vector3(); this.heardT = 0; this.talk = 0; this.eye = new THREE.Vector3(); this.look = new THREE.Vector3(); this.hud = { role: 'prey', aims: [], radar: {} }; this.quiet = 0; }
   begin(sp) {
     const { session: s, map } = this.G, m = s.m, n = m.P.filter(r => r[P.ID] !== m.y && r[P.ST] !== ST.AWAY).length; this.sp = sp; this.ctl = new AnimalController(sp, map, { snipers: n }); const a = Math.random() * 6.283; this.ctl.spawn(Math.cos(a) * 4, Math.sin(a) * 4, Math.random() * 6.283); s.mine = this.ctl; this.yaw = this.ctl.state.yaw; this.pitch = sp.h < 0.6 ? -0.42 : -0.2; this.dist = clamp(2.1 + Math.min(sp.len, 0.6 + sp.h * 3.5) * 1.25 + sp.h * 0.8, 2.6, 12); this.cur = this.dist; this.seen = 0; this.eyes.length = 0; this.told = 0; this.auto = 9 + Math.random() * 6; this.over = false; this.snap = true; this.G.stage.hideId = null; if (m.o.voice && this.G.micOn) this.G.mic.start().then(r => { this.G.micOn = r === 'on'; }); }
-  end() { this.G.session.mine = null; this.ctl = null; this.G.mic?.stop?.(); }
+  end() { if (this.G.session) this.G.session.mine = null; this.ctl = null; this.G.mic?.stop?.(); }
   /** The microphone (or bad luck) made the animal speak. */
   speak(loud, pitch) { const { session: s } = this.G; if (!this.ctl || this.ctl.dead || s.m.ph !== PHASE.HUNT) return; this.talk = Math.max(this.talk, 0.5 + loud * 0.5); this.heardT = 1.1; s.send('talk', Math.round(loud * 100) / 100, Math.round(pitch * 100) / 100, 0); }
 
