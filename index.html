@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fair Game</title>
+<meta name="claude:search" content="Fair Game is a multiplayer 3D party game in the browser. One player is a random animal hiding in a realistic forest, everyone else is a sniper in a nest around it. Slow motion bullet cam, animal abilities, sniper augments, live microphone noises and 1v1 gulag duels. Hunting, hide and seek, prop hunt style.">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html, body { height: 100%; margin: 0; background: #0d140f; overflow: hidden; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+<!-- preload -->
+<link rel="modulepreload" href="lib/three.core.js">
+<link rel="modulepreload" href="lib/three.module.js">
+<link rel="modulepreload" href="src/animals/assets.js">
+<link rel="modulepreload" href="src/animals/coat.js">
+<link rel="modulepreload" href="src/animals/controller.js">
+<link rel="modulepreload" href="src/animals/fan.js">
+<link rel="modulepreload" href="src/animals/hit.js">
+<link rel="modulepreload" href="src/animals/loader.js">
+<link rel="modulepreload" href="src/animals/model.js">
+<link rel="modulepreload" href="src/animals/noise3d.js">
+<link rel="modulepreload" href="src/animals/pose.js">
+<link rel="modulepreload" href="src/animals/species.js">
+<link rel="modulepreload" href="src/bots/preyBot.js">
+<link rel="modulepreload" href="src/bots/sniperBot.js">
+<link rel="modulepreload" href="src/bots/target.js">
+<link rel="modulepreload" href="src/bots/wildlife.js">
+<link rel="modulepreload" href="src/core/augments.js">
+<link rel="modulepreload" href="src/core/config.js">
+<link rel="modulepreload" href="src/core/gulagplay.js">
+<link rel="modulepreload" href="src/core/hostsim.js">
+<link rel="modulepreload" href="src/core/input.js">
+<link rel="modulepreload" href="src/core/match.js">
+<link rel="modulepreload" href="src/core/preyplay.js">
+<link rel="modulepreload" href="src/core/session.js">
+<link rel="modulepreload" href="src/core/silent.js">
+<link rel="modulepreload" href="src/core/sniperplay.js">
+<link rel="modulepreload" href="src/core/stage.js">
+<link rel="modulepreload" href="src/net/clock.js">
+<link rel="modulepreload" href="src/net/codes.js">
+<link rel="modulepreload" href="src/net/core.js">
+<link rel="modulepreload" href="src/net/identity.js">
+<link rel="modulepreload" href="src/net/interp.js">
+<link rel="modulepreload" href="src/net/limits.js">
+<link rel="modulepreload" href="src/net/mesh.js">
+<link rel="modulepreload" href="src/net/meta.js">
+<link rel="modulepreload" href="src/net/net.js">
+<link rel="modulepreload" href="src/net/p2p.js">
+<link rel="modulepreload" href="src/net/quant.js">
+<link rel="modulepreload" href="src/net/reasons.js">
+<link rel="modulepreload" href="src/net/ring.js">
+<link rel="modulepreload" href="src/net/room.js">
+<link rel="modulepreload" href="src/net/wait.js">
+<link rel="modulepreload" href="src/net/ws.js">
+<link rel="modulepreload" href="src/sniper/ballistics.js">
+<link rel="modulepreload" href="src/sniper/bullet.js">
+<link rel="modulepreload" href="src/sniper/bulletcam.js">
+<link rel="modulepreload" href="src/sniper/bulletpass.js">
+<link rel="modulepreload" href="src/sniper/geom.js">
+<link rel="modulepreload" href="src/sniper/hand.js">
+<link rel="modulepreload" href="src/sniper/materials.js">
+<link rel="modulepreload" href="src/sniper/muzzle.js">
+<link rel="modulepreload" href="src/sniper/nest.js">
+<link rel="modulepreload" href="src/sniper/puffs.js">
+<link rel="modulepreload" href="src/sniper/rifle.js">
+<link rel="modulepreload" href="src/sniper/scopepass.js">
+<link rel="modulepreload" href="src/sniper/view.js">
+<link rel="modulepreload" href="src/ui/art.js">
+<link rel="modulepreload" href="src/ui/copy.js">
+<link rel="modulepreload" href="src/ui/dom.js">
+<link rel="modulepreload" href="src/ui/hud.js">
+<link rel="modulepreload" href="src/ui/icons.js">
+<link rel="modulepreload" href="src/ui/menus.js">
+<link rel="modulepreload" href="src/ui/parts.js">
+<link rel="modulepreload" href="src/ui/rounds.js">
+<link rel="modulepreload" href="src/ui/settings.js">
+<link rel="modulepreload" href="src/ui/styles.js">
+<link rel="modulepreload" href="src/ui/ui.js">
+<link rel="modulepreload" href="src/world/assets.js">
+<link rel="modulepreload" href="src/world/cover.js">
+<link rel="modulepreload" href="src/world/env.js">
+<link rel="modulepreload" href="src/world/fx.js">
+<link rel="modulepreload" href="src/world/glsl.js">
+<link rel="modulepreload" href="src/world/map.js">
+<link rel="modulepreload" href="src/world/pipeline.js">
+<link rel="modulepreload" href="src/world/props.js">
+<link rel="modulepreload" href="src/world/quality.js">
+<link rel="modulepreload" href="src/world/shadow.js">
+<link rel="modulepreload" href="src/world/terrain.js">
+<link rel="modulepreload" href="src/world/treegen.js">
+<link rel="modulepreload" href="src/world/trees.js">
+<link rel="modulepreload" href="src/world/world.js">
+<!-- /preload -->
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="The forest"></canvas>
+<div id="ui"></div>
+<noscript>Fair Game needs JavaScript.</noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

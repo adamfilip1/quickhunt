@@ -1,0 +1,158 @@
+// Fair Game - start here. Loads the forest, runs the frame loop and moves everybody from the title screen to the podium.
+import * as THREE from 'three';
+import { createUI } from './ui/ui.js';
+import { resultText } from './ui/copy.js';
+import { loadMap } from './world/map.js';
+import { createWorld } from './world/world.js';
+import { createPipeline } from './world/pipeline.js';
+import { loadAnimal } from './animals/model.js';
+import { SPECIES } from './animals/species.js';
+import { createBulletCam } from './sniper/bulletcam.js';
+import { buildNest, buildRemoteSniper } from './sniper/nest.js';
+import { preloadSniper } from './sniper/view.js';
+import { ShotSim } from './sniper/ballistics.js';
+import { silentAudio, silentMic } from './core/silent.js';
+import { readCode, writeCode, isHosted } from './net/net.js';
+import { PHASE, DEFAULTS, ACT, LAG } from './core/config.js';
+import { P, ST, D, AWARDS, dealAugments } from './core/match.js';
+import { AUGMENT_BY_ID } from './core/augments.js';
+import { Session, connect } from './core/session.js';
+import { Stage } from './core/stage.js';
+import { Input } from './core/input.js';
+import { SniperPlay } from './core/sniperplay.js';
+import { PreyPlay } from './core/preyplay.js';
+import { GulagPlay } from './core/gulagplay.js';
+import { Wildlife } from './bots/wildlife.js';
+
+const Q = new URLSearchParams(location.search), canvas = document.getElementById('view');
+const G = window.G = { session: null, focus: { x: 0, y: 0, z: 0, r: 20 }, opts: {}, finalCam: false, micOn: false, quality: 'high', time: 0, frames: 0 };
+const store = { get(k) { try { return JSON.parse(sessionStorage.getItem('fairgame.' + k)); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem('fairgame.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
+
+const ui = G.ui = createUI(document.getElementById('ui'), { on });
+const say = (progress, label) => ui.screen('loading', { progress, label });
+
+// ---- start ---------------------------------------------------------------------------------------------------------------------------
+async function boot() {
+  say(0.02, 'Waking up the forest'); let createAudio = silentAudio, createMic = silentMic; try { [{ createAudio }, { createMic }] = await Promise.all([import('./audio/audio.js'), import('./audio/mic.js')]); } catch (e) { console.warn('no sound', e); } G.audio = createAudio(); G.mic = createMic({ onSyllable: s => { if (G.role === 'prey') G.prey.speak(s.loud, s.pitch); }, onLevel: (l, t) => ui.mic(l, t) });
+  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }); } catch { ui.screen('waiting', { title: 'This browser cannot draw the forest', sub: 'Fair Game needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari, with hardware acceleration switched on.' }); return; } G.renderer = renderer; renderer.info.autoReset = false; G.camera = new THREE.PerspectiveCamera(50, 1, 0.08, 900);
+  G.quality = Q.get('q') || (ui.values().quality !== 'auto' ? ui.values().quality : guess(renderer)); G.map = await loadMap('assets/map/hollow.json'); say(0.08, 'Planting trees'); G.pipeline = createPipeline(renderer, { quality: G.quality }); resize();
+  G.world = await createWorld({ renderer, map: G.map, quality: G.quality, onProgress: (f, l) => say(0.08 + f * 0.8, l || 'Planting trees') }); for (const n of G.map.nests) { const o = buildNest({ patchMaterial: m => G.world.patchMaterial(m), seed: n.id + 1 }); o.position.set(n.x, n.y, n.z); o.rotation.y = n.yaw; G.world.addDynamic(o, { still: true }); }
+  say(0.92, 'Loading the rifles'); await Promise.race([preloadSniper(), new Promise(r => setTimeout(r, 6000))]).catch(() => {}); G.input = new Input(canvas); G.input.onUnlock = () => { if (G.input.active && !ui.needsMouse && G.session && !G.quietUnlock) ui.settings(true); G.quietUnlock = false; };
+  G.stage = new Stage({ world: G.world, map: G.map, loadAnimal, quality: G.quality, buildRemoteSniper, audio: G.audio, camera: G.camera }); G.stage.onImpact = (p, d) => { if (G.role === 'prey' && d < 9) G.prey.shake = Math.min(0.8, G.prey.shake + 0.35 * (1 - d / 9)); }; G.cam = createBulletCam({ world: G.world, pipeline: G.pipeline, camera: G.camera, audio: G.audio, ui, renderer }); G.sniper = new SniperPlay(G); G.prey = new PreyPlay(G); G.gulag = new GulagPlay(G); volumes(); menuScene(); addEventListener('resize', resize);
+  requestAnimationFrame(frame); const back = store.get('in'); title(); if (Q.has('solo')) on('solo', { name: 'Tester' }); else if (back && back.code && back.code === readCode() && Date.now() - back.at < 90000) on('join', { code: back.code, name: back.name }); window.__ready = true;
+}
+/** First guess for the picture quality; the frame rate corrects it later. */
+function guess(r) { const gl = r.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), n = String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''); if (/swiftshader|llvmpipe|software|basic render/i.test(n)) return 'low'; if (/intel.*(hd|uhd)|iris(?! xe)|mali|adreno|powervr/i.test(n)) return 'low'; if (/rtx|radeon rx [67]|apple m[2-9]|m1 (pro|max|ultra)/i.test(n)) return 'high'; return 'medium'; }
+function resize() { const w = innerWidth, h = innerHeight, base = Math.min(devicePixelRatio || 1, G.quality === 'low' ? 1 : G.quality === 'medium' ? 1.25 : 1.5); G.scale ||= 1; G.pipeline.setSize(w, h, Math.max(0.4, base * G.scale)); G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); if (G.stage) G.stage.pixels = h * base * G.scale; }
+function volumes() { const v = ui.values(); G.audio.setVolume({ master: v.master, effects: v.effects, music: v.music }); G.mic.setSensitivity(v.mic); G.sniper?.sens(); }
+
+// ---- title and lobby --------------------------------------------------------------------------------------------------------------------
+function title(note) { G.input.active = false; G.input.release(); ui.hud(null); ui.caption(null); ui.screen('title', { code: readCode() || undefined, note, busy: false }); G.audio.music('menu', 1); G.audio.ambience('forest'); }
+function menuScene() { G.role = null; G.stage.clear(); G.menu = { wild: new Wildlife({ map: G.map, like: ['deer', 'fox', 'rabbit', 'boar'], n: 4 }), t: 0, shot: 0 }; }
+async function join(kind, code, name, create) {
+  ui.screen('title', { busy: true, note: '' }); G.audio.unlock(); try { const net = await connect({ kind, code, name, create, onStatus: s => { if (s.state === 'connecting') ui.screen('title', { note: s.detail || '' }); } }); if (net.kind !== 'solo') { writeCode(net.code); store.set('in', { code: net.code, name, at: Date.now() }); }
+    let look = 0; for (const ch of net.id) look = (look * 31 + ch.charCodeAt(0)) >>> 0; G.session = new Session({ net, map: G.map, look: look % 8, settings: G.rules || {}, on: { event: onEvent, phase: onPhase, status: s => { if (s.state === 'reconnecting') ui.toast('Connection lost, trying again', 3); lobbyUi(); }, join: p => { if (G.session?.m?.ph !== PHASE.LOBBY) ui.feed({ kind: 'player', text: `${p.state.name || 'Somebody'} joined` }); lobbyUi(); }, leave: p => { ui.feed({ kind: 'player', text: `${p.state.name || 'Somebody'} left` }); lobbyUi(); }, host: () => { if (G.session.key) ui.toast('You are running the match now', 2.5); } } }); G.input.active = false; if (kind === 'solo') G.autoStart = true; G.status = net.status; lobbyUi();
+  } catch (e) { console.warn(e); title(e.message || 'Could not connect'); }
+}
+let lobbyAt = 0;
+function lobbyUi() {
+  const s = G.session, m = s?.m; if (!s || !m || m.ph !== PHASE.LOBBY) return; const link = s.net.kind === 'solo' ? undefined : location.href.split('#')[0] + '#' + s.net.code; if (G.autoStart && s.host) { G.autoStart = false; s.host.start(); return; }
+  ui.screen('lobby', { code: s.net.code, link, players: [...s.net.peers.values()].filter(p => p.online !== false).map(p => ({ id: p.id, name: p.state.name || 'Hunter', me: p.me, host: p.id === s.net.hostId, ready: !!p.state.ready || p.id === s.net.hostId, look: p.state.look | 0 })), settings: { ...DEFAULTS, ...m.o }, canEdit: s.isHost, mic: G.micState || 'off', netKind: s.net.kind, status: s.net.status }); }
+function leave() { const s = G.session; if (s) { s.leave(); G.session = null; } store.set('in', null); try { history.replaceState(null, '', location.pathname + location.search); } catch { /* sandboxed */ } endRound(); G.gulag.reset(); G.mic.stop(); G.micState = 'off'; G.micOn = false; ui.settings(false); menuScene(); title(); }
+async function testMic(onOff) { if (!onOff) { G.mic.stop(); G.micState = 'off'; G.micOn = false; } else { G.micState = await G.mic.start(); G.micOn = G.micState === 'on'; if (G.session) store.set('in', { code: G.session.net.code, name: ui.values().name, at: Date.now() }); } lobbyUi(); }
+
+/** Clicks and keys from the interface. */
+function on(e, p = {}) {
+  const s = G.session, m = s?.m; G.audio?.unlock(); switch (e) {
+    case 'sfx': G.audio?.play(p.name === 'shot' ? 'rifleFar' : p.name); break; case 'solo': join('solo', '', p.name); break; case 'friends': join('auto', '', p.name, true); break; case 'join': join('auto', p.code, p.name); break;
+    case 'ready': s?.net.set({ ready: p.ready }); lobbyUi(); break; case 'setting': if (s?.host) { s.host.settings({ [p.key]: p.value }); lobbyUi(); } break; case 'mic': testMic(p.on); break; case 'start': if (s?.host) s.host.start(); break;
+    case 'animal': s?.send('pick', p.index); break; case 'augment': chooseAugment(p.id); break; case 'reroll': if (G.rolls > 0) { G.rolls--; G.deal = dealAugments(s.me, m.r, Math.random); ui.screen('pickAugment', { options: G.deal, rerolls: G.rolls }); G.audio.play('cardDeal'); } break;
+    case 'rematch': if (s?.host) s.host.start(); break; case 'lobby': if (s?.host) s.host.lobby(); break; case 'leave': leave(); break; case 'resume': if (G.input.active && !ui.needsMouse) G.input.lock(); break; case 'settings': volumes(); if (p.key === 'quality') quality(p.value === 'auto' ? guess(G.renderer) : p.value); if (p.key === 'name') s?.net.set({ name: p.value }); break;
+  }
+}
+async function quality(q) { if (q === G.quality) return; G.quality = q; G.pipeline.setQuality(q); G.stage.quality = q; ui.toast('Replanting the forest', 2); await G.world.setQuality(q); resize(); }
+
+// ---- the round --------------------------------------------------------------------------------------------------------------------------
+function endRound() { if (G.cam.active) G.cam.skip(); G.finalCam = false; G.prey.end(); G.sniper.end(); ui.caption(null); G.role = null; G.audio.music('off'); G.session?.clearRole(); }
+function chooseAugment(id) { const s = G.session; if (!s || G.chosen === s.m.r) return; G.chosen = s.m.r; s.send('aug', id); ui.screen('pickAugment', { chosen: id }); }
+const left = () => Math.max(0, (G.session.m.z - G.session.now()) / 1000);
+
+function onPhase(m, before) {
+  const s = G.session, me = s.me, ids = m.O?.map(i => SPECIES[i].id) || []; G.input.active = false;
+  if (m.ph === PHASE.LOBBY) { endRound(); G.gulag.reset(); if (!G.menu) menuScene(); G.input.release(); ui.hud(null); ui.screen(null); G.audio.music('menu', 0.7); G.audio.ambience('forest'); lobbyUi(); return; }
+  if (m.ph === PHASE.PICK) {
+    endRound(); G.gulag.reset(); G.menu = null; G.stage.clear(); G.stage.preload(ids); for (const i of m.O) G.audio.preload?.(SPECIES[i].voice); if (m.o.gulag) G.gulag.load(); G.sniper.known = false; G.shown = null; G.gone = false; ui.hud(null); ui.screen(null); G.audio.music('off'); G.audio.ambience('forest'); G.audio.play('cardDeal'); if (!me) return; const snipers = m.P.filter(r => r[P.ID] !== m.y && r[P.ST] !== ST.AWAY).length; G.quietUnlock = true; G.input.release();
+    if (m.y === s.id) { G.role = 'prey'; ui.screen('pickAnimal', { options: ids, seconds: left(), snipers }); } else { G.role = 'sniper'; G.sniper.begin(); if (m.o.augments) { G.rolls = 1; G.deal = dealAugments(me, m.r, Math.random); ui.screen('pickAugment', { options: G.deal, owned: me[P.AUG], rerolls: G.rolls, seconds: left(), prey: s.name(m.y), species: ids }); } else ui.screen('waiting', { title: `${s.name(m.y)} is choosing an animal`, seconds: left() }); }
+  }
+  if (m.ph === PHASE.HIDE) { species(m); if (G.role === 'sniper') { if (m.o.augments && G.chosen !== m.r && G.deal) chooseAugment(G.deal[0]); G.audio.play('hideStart'); } phaseUi(); }
+  if (m.ph === PHASE.HUNT) { species(m); G.audio.play('go'); G.audio.music('tension', 0.25); phaseUi(); }
+  if (m.ph === PHASE.SHOWDOWN || m.ph === PHASE.RESULT) { G.audio.music('off'); G.input.active = G.gulag.active; if (!G.gulag.active) { ui.hud(null); ui.screen(null); } if (m.K && G.shown !== m.id + ':' + m.r) { G.shown = m.id + ':' + m.r; finalCam(m.K); } if (m.ph === PHASE.RESULT && !G.finalCam) result(); }
+  if (m.ph === PHASE.PODIUM) { endRound(); G.gulag.reset(); G.input.release(); ui.hud(null); G.audio.music('podium', 1); const rows = [...m.P].sort((a, b) => b[P.PTS] - a[P.PTS]).map(r => ({ id: r[P.ID], name: r[P.NAME], me: r[P.ID] === s.id, total: r[P.PTS] })); ui.screen('podium', { rows, awards: (m.A || []).slice(0, 4).map(([i, id, v]) => ({ title: AWARDS[i][0], name: s.name(id), why: AWARDS[i][1] })), canRematch: s.isHost }); podium(rows); }
+}
+/** The species is known: get the animal ready, for me or against me. */
+function species(m) { const sp = SPECIES[m.sp], s = G.session; if (!sp || G.stage.preyId === sp.id) return; G.stage.setPrey(sp.id); if (!G.role && s.me) { G.role = m.y === s.id ? 'prey' : 'sniper'; if (G.role === 'sniper') G.sniper.begin(); G.stage.preload([]); } if (G.role === 'prey' && !G.prey.ctl) { G.prey.begin(sp); } }
+/** Overlay that belongs to the moment and to my role. */
+function phaseUi() {
+  const s = G.session, m = s.m, me = s.me; if (!me) return; G.input.active = true; if (me[P.ST] === ST.BENCH) return bench(); if (G.role === 'prey') { ui.screen(null); G.input.lock(); return; } if (m.ph === PHASE.HIDE) { ui.screen('blindfold', { seconds: left(), prey: s.name(m.y), hunters: m.P.filter(r => r[P.ST] === ST.HUNT).map(r => r[P.NAME]), species: m.O.map(i => SPECIES[i].id) }); G.input.lock(); } else { ui.screen(null); G.input.lock(); } }
+G.phaseUi = phaseUi;
+/** Lost the duel: watch somebody else's hunt. */
+function bench() { const s = G.session; G.role = 'bench'; G.sniper.end(); G.watch = 0; G.input.active = true; ui.hud(null); benchUi(); }
+G.bench = bench;
+function benchUi() { const s = G.session, c = s.m.P.filter(r => r[P.ST] === ST.HUNT); const w = c[G.watch % Math.max(1, c.length)]; G.watching = w?.[P.ID]; ui.screen('benched', { reason: 'You lost the duel in the gulag', seconds: left(), watching: w?.[P.NAME], canSwitch: c.length > 1 }); }
+
+function result() {
+  const s = G.session, m = s.m; if (!m?.S || m.ph !== PHASE.RESULT) return; const [sec, why, list, next] = m.S, sp = SPECIES[m.sp], by = m.K ? s.name(m.K[0]) : null; const T = why === 2 || !sp ? { title: `${s.name(m.y)} had to go`, sub: 'Their queue popped. The animal is free.' } : resultText({ species: sp, who: s.name(m.y), survived: sec, by: why === 1 ? by || 'Somebody' : null, seed: m.id + m.r }); const duel = id => m.D.find(d => d[D.A] === id || d[D.B] === id);
+  ui.screen('result', { ...T, seconds: left(), rows: list.map(([id, delta, hits]) => { const r = m.P.find(r => r[P.ID] === id), d = duel(id); return { id, name: r?.[P.NAME] || '?', me: id === s.id, isBot: !!r?.[P.BOT], role: id === m.y ? 'animal' : r?.[P.ST] === ST.BENCH ? 'gulag' : 'sniper', delta, total: r?.[P.PTS] || 0, note: id === m.y ? `${Math.round(sec)} s as the ${sp?.name.toLowerCase()}` : d && d[D.OVER] ? (d[D.WINNER] === id ? 'Won in the gulag' : 'Lost in the gulag') : hits ? `${hits} hit${hits > 1 ? 's' : ''}` : 'Fresh air' }; }).sort((a, b) => b.delta - a.delta), next: next ? { name: s.name(next), me: next === s.id } : { last: true } }); G.audio.play(why === 0 ? 'survived' : 'timeUp'); }
+
+/** The last bullet again, slowly, for everybody. */
+function finalCam(K) {
+  const S = G.stage, rec = S.shots.get(K[0] + ':' + K[1]), model = S.prey, done = () => { G.finalCam = false; ui.caption(null); if (G.session?.m?.ph === PHASE.RESULT) result(); }; if (!rec || !model || !S.hist.length || G.gulag.active) return done(); const sim = new ShotSim(rec.shot, G.map), t0 = rec.at, pose = t => S.poseAt(t0 + t * 1000, G.time); if (S.hist[0].now > t0 + 50) return done();
+  for (let t = 0; t < 4 && !sim.done; t += 1 / 90) { const st = pose(t); if (!st) break; sim.advance(t, [S.target('prey', 'prey', model, st)]); } if (!sim.result) return done(); const r = sim.result; if (!r.hit && r.miss) { const q = r.miss; r.hit = { targetId: 'prey', kind: 'prey', part: q.part, x: q.qx, y: q.qy, z: q.qz, nx: -rec.shot.d.x, ny: -rec.shot.d.y, nz: -rec.shot.d.z, t: q.t }; r.stop = null; r.miss = null; while (sim.path.length > 2 && sim.path.at(-1)[0] > q.t) sim.path.pop(); sim.path.push([q.t, q.qx, q.qy, q.qz]); sim.t = q.t; } if (!r.hit) return done();
+  if (G.cam.active) G.cam.skip(); G.finalCam = true; G.sniper.view?.setVisible(false); ui.hud(null); G.cam.play({ shot: rec.shot, sim, animal: model, poseAt: pose, final: true, preroll: 0, onDone: done }); }
+async function podium(rows) { G.pod = null; if (!G.gulag.g?.createHunter) return; const n = { x: 3, z: 6 }, list = []; for (const [i, r] of rows.slice(0, 3).entries()) { const row = G.session.m.P.find(q => q[P.ID] === r.id), h = await G.gulag.g.createHunter(row?.[P.LOOK] | 0, { patchMaterial: m => G.world.patchMaterial(m) }); const q = Math.SQRT1_2, o = [0, -0.86, 0.86][i], f = [0.45, -0.4, -0.5][i], x = n.x + (o + f) * q, z = n.z + (f - o) * q; h.root.position.set(x, G.map.heightAt(x, z), z); h.root.rotation.y = Math.PI * 0.25; h.play(['dance', 'celebrate', 'slowclap'][i] || 'idle'); G.world.addDynamic(h.root); list.push(h); } if (G.session?.m?.ph !== PHASE.PODIUM) { for (const h of list) G.world.removeDynamic(h.root); return; } G.pod = { list, at: n }; }
+
+/** What players did, in order, exactly once. */
+function onEvent(from, type, a) {
+  const s = G.session, m = s.m, S = G.stage, mine = from === s.id; switch (type) {
+    case 'shot': { S.shotFrom(a, mine); const r = S.shots.get(a[1] + ':' + a[0]); if (r) { const late = Number.isFinite(a[15]) ? Math.max(0, Math.min(800, s.now() - a[15])) : 0; r.at = performance.now() - late - (s.mine ? LAG * 1000 : 0); } break; }
+    case 'hit': if (s.mine) G.prey.claimed(from, a); break;
+    case 'ack': { const [by, , ok, why, hp, dead] = a, sp = SPECIES[m.sp]; if (by === s.id) G.sniper.confirmed(ok, why, dead); if (!sp) break; const n = 'the ' + sp.name.toLowerCase(); ui.feed({ kind: dead ? 'down' : ok ? 'hit' : 'miss', who: s.name(by), me: by === s.id, text: dead ? `brought down ${n}` : ok ? `hit ${n}` : `hit ${n}, no effect` }); if (ok && S.prey && S.state) G.audio.animal(sp.voice, { at: S.state, loud: 1, pitch: 1, kind: dead ? 'death' : 'hurt' }); if (dead || ok) { G.sniper.known = true; } if (ok && S.state) G.world.scareBirds(S.state.x, S.state.z); break; }
+    case 'talk': { const st = S.state || s.preyState(); if (!st || !SPECIES[m.sp]) break; setTimeout(() => { G.audio.animal(SPECIES[m.sp].voice, { at: { x: st.x, y: st.y + 0.5, z: st.z }, loud: a[0], pitch: a[1], kind: 'talk' }); }, a[2] || 0); if (G.role === 'sniper' && !a[2]) { G.sniper.heard(st.x, st.z, a[0]); if (a[0] > 0.75 && Math.random() < 0.25) G.world.scareBirds(st.x, st.z); } break; }
+    case 'abil': { const [verb, x, z, r, sec, col] = a, y = G.map.heightAt(x, z), sp = SPECIES[m.sp]; if (verb === 'cloud') G.world.fx.cloud(x, z, { color: col || 'dust', r, seconds: sec }); if (G.role === 'sniper') G.sniper.ability(verb, x, z); const at = { x, y: y + 0.6, z }, snd = { burrow: 'burrowIn', herd: 'herd', shell: 'shellIn', camo: 'camo', armor: 'armor', cloud: col === 'green' ? 'cloudGreen' : 'cloudDust', swing: 'climb', climb: 'climb', roll: 'roll', slide: 'slide', playdead: 'bodyFall' }[verb]; if (snd) G.audio.play(snd, { at }); if (['roar', 'trumpet', 'herd', 'dazzle', 'spit', 'fly', 'dash', 'playdead'].includes(verb) && sp) G.audio.animal(sp.voice, { at, loud: 1, pitch: 1, kind: 'ability' }); break; }
+    case 'wrong': if (!mine) ui.feed({ kind: 'wrong', who: s.name(from), text: 'shot an innocent animal' }); break; case 'duel': G.gulag.event(from, a); break;
+    case 'dend': { const d = m.D.find(d => d[D.ID] === a[0]); if (d && a[1] !== s.id) ui.feed({ kind: 'gulag', who: s.name(a[1]), text: 'won the duel' }); break; } case 'gone': break;
+  }
+}
+
+// ---- every frame --------------------------------------------------------------------------------------------------------------------------
+let last = 0, slow = 0, samples = [], burrowed = false; const v3 = new THREE.Vector3(), V3 = new THREE.Vector3();
+function frame(t) { requestAnimationFrame(frame); if (G.manual) return; step(Math.min(0.1, Math.max(0.001, (t - last) / 1000)), t); last = t; }
+function step(dt, t = performance.now()) {
+  G.time += dt; G.frames++; const s = G.session, I = G.input, S = G.stage, m = s?.m; I.edge(dt); s?.tick(dt); if (I.pressed('Escape') && G.input.active && !I.locked && !ui.settingsOpen && !ui.needsMouse) ui.settings(true);
+  if (G.gulag.active || (m && m.D?.length)) G.gulag.update(dt); if (G.gulag.active) { G.gulag.render(dt); I.flush(); watch(dt); return; }
+  if (G.role !== 'prey' || G.finalCam || !G.prey.ctl) G.world.uniforms.uNear.value = 0; if (m && m.ph !== PHASE.LOBBY) inMatch(dt, m); else menu(dt); const c = G.camera, o = G.cam.active ? G.cam.opts : G.opts, f = G.cam.active ? G.cam.focus : G.focus; G.audio.listener(c.position, c.getWorldDirection(v3)); G.world.update(dt, c, f || G.focus); G.renderer.info.reset(); G.pipeline.render(G.world.scene, c, dt, o); I.flush(); watch(dt); if (t - lobbyAt > 700) { lobbyAt = t; if (m?.ph === PHASE.LOBBY) lobbyUi(); }
+}
+function inMatch(dt, m) {
+  const s = G.session, S = G.stage; S.update(s, dt, G.time); S.crew(s, dt, G.role === 'bench' ? G.watching : S.hideId); const st = S.state, mound = st && st.act === ACT.BURROW; if (mound || burrowed) { burrowed = mound; G.world.fx.mound('prey', mound ? { x: st.x, z: st.z, strength: Math.min(1, st.v / 4 + 0.3) } : null); }
+  if (m.ph === PHASE.HUNT) { const r = (m.z - s.now()) / 1000; if (r < 15) G.audio.music('tension', 0.4 + 0.6 * (1 - r / 15)); }
+  if (G.finalCam) { if (m.ph === PHASE.RESULT && m.z - s.now() < m.o.resultSeconds * 600) { G.cam.skip(); return; } G.sniper.view?.setVisible(false); G.cam.update(dt); if (G.input.clicked || G.input.pressed('Space')) G.cam.skip(); return; }
+  if (m.ph === PHASE.SHOWDOWN || m.ph === PHASE.RESULT) { if (G.cam.active) { G.cam.update(dt); return; } G.sniper.view?.setVisible(false); if (G.input.pressed('Space')) s.send('skip'); if (G.role === 'prey') G.prey.update(dt, G.time); orbit(dt, st || { x: 0, y: 0, z: 0 }, S.prey?.height || 1.5, m.ph === PHASE.RESULT ? (innerWidth < innerHeight ? 0 : 0.5) : 0); return; }
+  if (m.ph === PHASE.PODIUM) { const p = G.pod?.at || { x: 0, z: 0 }; for (const h of G.pod?.list || []) h.update(dt); const y = G.map.heightAt(p.x, p.z), a = Math.PI * 0.25 + Math.sin(G.time * 0.3) * 0.18, d = 5.5; look(p.x + Math.sin(a) * d, y + 1.35, p.z + Math.cos(a) * d, p.x, y + 1.0, p.z, 40, innerWidth < innerHeight ? 0 : 0.16); return; }
+  if (G.role === 'prey' && G.prey.ctl) { G.prey.update(dt, G.time); G.prey.drawHud(); } else if (G.role === 'prey') menu(dt, true); else if (G.role === 'sniper') { G.sniper.update(dt, G.time); if ((m.ph === PHASE.HUNT || (m.ph === PHASE.HIDE && G.sniper.view.state.blind < 0.5)) && !G.gulag.active) G.sniper.drawHud(); if (s.me?.[P.ST] === ST.GULAG && !G.cam.active) waitGulag(); } else if (G.role === 'bench') spectate(dt, m); else menu(dt, true);
+}
+function waitGulag() { ui.hud(null); }
+/** Put the camera somewhere and point it at something; side (-1..1) moves that something towards an edge, out from under a panel. */
+function look(x, y, z, tx, ty, tz, fov, side = 0) {
+  const c = G.camera; y = Math.max(y, G.map.heightAt(x, z) + 0.35); c.position.set(x, y, z); c.up.set(0, 1, 0); c.fov = fov; c.near = 0.08; c.updateProjectionMatrix();
+  const a = Math.atan(side * Math.tan(fov * Math.PI / 360) * c.aspect), dx = tx - x, dz = tz - z, ca = Math.cos(a), sa = Math.sin(a);
+  c.lookAt(x + dx * ca + dz * sa, ty, z + dz * ca - dx * sa); c.updateMatrixWorld(); G.focus = { x: tx, y: ty, z: tz, r: 12 }; G.opts = { dof: { focus: Math.hypot(dx, y - ty, dz) * ca, aperture: 0.018 } };
+}
+/** Slow circle around a spot, keeping trunks out of the way. */
+function orbit(dt, p, h, side = 0) { G.ang = (G.ang || 0) + dt * 0.22; const d = 3 + h * 1.9, y = p.y + h * 0.75, a = G.ang; const hit = G.map.raycast(p.x, y + 0.3, p.z, Math.sin(a), 0.22, Math.cos(a), d, { water: false }), k = hit ? Math.max(1.2, hit.dist - 0.4) : d; look(p.x + Math.sin(a) * k, y + 0.3 + k * 0.22, p.z + Math.cos(a) * k, p.x, p.y + h * 0.5, p.z, 46, side); }
+function spectate(dt, m) { const s = G.session; if (G.input.clicked) G.watch++; if (G.frames % 20 === 0 || G.input.clicked) benchUi(); const r = m.P.find(r => r[P.ID] === G.watching), a = G.stage.aimMap?.get(G.watching); if (!r || !a || r[P.NEST] < 0) { orbit(dt, { x: 0, y: G.map.heightAt(0, 0), z: 0 }, 6); return; } const e = G.map.nests[r[P.NEST]].eye, w = G.eyes ||= { y: a[0], p: a[1] }, k = 1 - Math.exp(-dt * 8); let dy = a[0] - w.y; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; w.y += dy * k; w.p += (a[1] - w.p) * k; const cp = Math.cos(w.p), D2 = 60; look(e.x, e.y, e.z, e.x + Math.sin(w.y) * cp * D2, e.y + Math.sin(w.p) * D2, e.z + Math.cos(w.y) * cp * D2, a[2] ? 13 : 46); G.opts = {}; }
+/** The forest behind the menus: slow shots of real corners of the map. */
+const SHOTS = [[-3.6, 1.6, 21.6, -20, 0.5, 13, 46], [16, 1.3, 10, 4, 1.2, -8, 50], [-28, 2.2, -14, -10, 1.0, -4, 44], [30, 5.5, 34, 4, 0.5, 4, 40]];
+function menu(dt, quiet) { const M = G.menu ||= { t: 0, shot: 0, wild: null }; M.t += dt; if (M.wild && !quiet) { M.wild.update(dt, G.time * 1000); G.stage.crowd(G.stage.wild, M.wild.list.map(w => { const q = w.c.state; return { sp: w.sp.index, at: [q.x, q.z, q.yaw, q.v, q.act, q.hp] }; }), r => SPECIES[r.sp].id, dt, G.time); } const T = 16; if (M.t > T) { M.t = 0; M.shot = (M.shot + 1) % SHOTS.length; } const [x, y, z, tx, ty, tz, fov] = SHOTS[M.shot], k = (M.t / T - 0.5) * 2.4, dx = tx - x, dz = tz - z, l = Math.hypot(dx, dz), H = (a, b) => Math.max(G.map.heightAt(a, b), G.map.inPond(a, b) ? G.map.pond.level : -99), px = x - dz / l * k, pz = z + dx / l * k; look(px, H(px, pz) + y, pz, tx, H(tx, tz) + ty, tz, fov); G.opts = { dof: { focus: l * 0.62, aperture: 0.0055 }, fade: Math.max(0, 1 - M.t / 0.9, (M.t - T + 0.9) / 0.9), saturation: 1 }; }
+/** Keep it smooth: change the resolution first, the forest only when the player asks for 'auto'. */
+function watch(dt) { if (document.hidden || Q.has('fixed')) return; samples.push(dt); if (samples.length < 45) return; samples.sort((a, b) => a - b); const ms = samples[22] * 1000; samples = []; const auto = ui.values().quality === 'auto' && !Q.has('q'); if (ms > 21) slow++; else if (ms < 12.5) slow--; else slow = Math.sign(slow) * Math.max(0, Math.abs(slow) - 1); if (slow >= 2) { slow = 0; if (G.scale > 0.62) { G.scale = Math.max(0.6, G.scale - 0.12); resize(); } else if (auto && G.quality !== 'low' && !G.session?.m?.ph) { quality(G.quality === 'ultra' ? 'high' : G.quality === 'high' ? 'medium' : 'low'); G.scale = 0.85; } } else if (slow <= -4) { slow = 0; if (G.scale < 1) { G.scale = Math.min(1, G.scale + 0.08); resize(); } } }
+G.step = step; boot().catch(e => { console.error(e); ui.screen('waiting', { title: 'The forest did not load', sub: 'Reload the page to try again. ' + (e.message || '') }); window.__failed = String(e.stack || e); });

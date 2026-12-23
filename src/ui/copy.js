@@ -1,0 +1,87 @@
+// The words of the interface. Pure data and small pure functions, Node-safe. Short, dry, and true to the rules.
+
+/** Loading screen. Every one of these is a real rule or a real warning. */
+export const TIPS = [
+  'At least one nest can always see the animal. It is rarely yours.',
+  'If you hear a cow, somebody is talking.',
+  'Bushes hide you. They do not stop bullets. Trees do both.',
+  'Hold your breath for a steady shot. Remember to start again afterwards.',
+  'A running deer needs a lead of about one deer.',
+  'The giraffe knows it is not hidden. Please do not bring it up.',
+  'The turtle earns 18 points a second. We call it danger pay.',
+  'Two hits at the same moment are settled like adults: with pistols.',
+  'Shooting the local wildlife costs 50 points. The wildlife considers this low.',
+  'Birds leave when something big walks underneath them. Take the hint.',
+  'A head shot counts as two hits. The animal only noticed one.',
+  'Whispering is also talking. So is laughing at the elephant.',
+  'A bullet needs a fifth of a second to get there. Aim at the near future.',
+  'The land shark is not native to this forest. We have asked.',
+  'The goat is not dead. The goat is never dead.',
+  'All animals recover fully before the next round. Most friendships do too.',
+];
+
+/** Used when somebody presses play without a name. */
+export const NAMES = ['Nervous Gary', 'Cousin Ivan', 'Big Trevor', 'Quiet Linda', 'One-Eyed Pete', 'Uncle Dieter', 'Loud Susan', 'Doctor Moss', 'Barely Barry', 'Old Vlasta'];
+
+/** What both hunters are doing during the tantrum: [left, right]. ui.screen('dispute', { cue: 0, 1, 2 ... }) */
+export const CUES = [
+  ['taking it well', 'also taking it well'],
+  ['asks for a recount', 'is against a recount'],
+  ['counting to ten', 'stuck on four'],
+  ['never cared about points', 'cares about points'],
+  ['wants to speak to the forest', 'is speaking to the forest'],
+  ['doing breathing exercises', 'has stopped breathing'],
+  ['would like that noted', 'has broken the pencil'],
+  ['is fine', 'is visibly not fine'],
+];
+
+/** How to play: four steps, drawn in art.js. */
+export const HOWTO = [
+  ['Be the animal', 'You get four random ones and a few seconds to choose. Everyone else picks an upgrade for the rifle.'],
+  ['Hide', 'The snipers are blindfolded while you look for cover. One nest can always see you, so do not get comfortable.'],
+  ['Shut up', 'The animal\'s microphone is live. Say a word and everybody hears a cow, exactly where you are.'],
+  ['Shoot, watch, argue', 'Right mouse button or Space for the scope, left to fire. Every shot gets a replay and a measurement. Two hits at once are settled in the gulag.'],
+];
+export const HOWTO_SCORE = 'The animal scores for every second it survives. Snipers score for every hit. Then someone else has to be the animal.';
+
+/** Key list in the pause panel. The lead edits this when a binding changes. [keys, what it does]; keys in the icon form of keys() in parts.js. */
+export const KEYS = {
+  Sniper: [['Mouse', 'Aim'], ['RMB Space', 'Look through the scope and back'], ['LMB', 'Shoot'], ['Wheel', 'Zoom'], ['Shift', 'Hold your breath'], ['F', 'Use your active upgrade']],
+  Animal: [['W A S D', 'Move'], ['Shift', 'Sprint'], ['C', 'Crouch and sneak'], ['E', 'Jump'], ['Space', 'Special ability'], ['Mouse', 'Look around']],
+  Gulag: [['W A S D', 'Move'], ['LMB', 'Shoot'], ['R', 'Reload'], ['C', 'Crouch'], ['Shift', 'Sprint']],
+};
+
+export const MIC_TEXT = {
+  why: 'When you are the animal your microphone is live. Talk and the animal makes noises. The snipers can hear where it comes from.',
+  off: 'Not checked yet. Your voice stays on this computer, only its loudness and pitch are shared.',
+  on: 'Talk normally. Everything above the line is a noise the snipers can hear.',
+  denied: 'The browser is blocking the microphone. Allow it next to the address bar, or play as a very quiet animal.',
+  missing: 'No microphone found. You will be a very quiet animal, which is technically an advantage.',
+  unavailable: 'This page is not allowed to use a microphone. You will be a very quiet animal.',
+};
+
+export const TIER = { 1: ['silver', 'Silver'], 2: ['gold', 'Gold'], 3: ['prism', 'Prismatic'] };
+
+const pick = (a, seed) => a[Math.abs(Math.floor(seed || 0)) % a.length];
+const lower = name => /^(Someone|Land)/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name.toLowerCase();
+
+/**
+ * Optional wording for the result screen, in the same voice.
+ * @param {{species:{name:string}, who:string, survived:number, by?:string|null, seed?:number}} o  by = who fired the last shot, null = it got away
+ * @returns {{title:string, sub:string}}
+ */
+export function resultText({ species, who, survived, by = null, seed = 0 }) {
+  const a = lower(species.name), sec = Math.round(survived), the = a.startsWith('someone') ? a : `the ${a}`, The = the.charAt(0).toUpperCase() + the.slice(1);
+  if (!by) return { title: `${The} got away`, sub: pick([`${who} is unbearable now.`, `${who} would like everyone to know how easy that was.`, `All those rifles, and ${who} is going home for dinner.`, `${who} has already started telling the story.`], seed) };
+  return { title: `${The} lasted ${sec} seconds`, sub: pick([`${by} had the last word. It was a bullet.`, `${who} is survived by everyone else. ${by} fired last.`, `${by} fired last. ${who} says it was lag.`, `Final shot by ${by}. ${who} has no further comment.`], seed) };
+}
+
+/**
+ * Optional wording for a missed shot. dist in metres, side 'left'|'right'|null, high true/false/null.
+ * @returns {{title:string, sub:string, tone:'miss'}}
+ */
+export function missText({ dist, side = null, high = null }) {
+  const cm = dist < 0.995 ? `${Math.round(dist * 100)} cm` : `${dist.toFixed(1)} m`;
+  const v = high === null ? '' : high ? 'High' : 'Low', sd = side ? `${v ? ' and to' : 'To'} the ${side}` : '';
+  return { title: `Missed by ${cm}`, sub: (v + sd) || 'Close is not a score', tone: 'miss' };
+}

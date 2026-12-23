@@ -1,0 +1,38 @@
+// Disputes: tantrum, duel, waiting on the bench. Also the seat in the crowd for everybody else when the hunt is already over.
+import { PHASE, DUEL } from './config.js';
+import { P, ST, D, FINAL_CAM } from './match.js';
+import { merge } from './augments.js';
+
+export class GulagPlay {
+  constructor(G) { this.G = G; this.g = null; this.cur = null; this.done = new Set(); this.loading = null; }
+  /** Download the gulag once, in the background. */
+  load() { const { renderer, pipeline, audio, stage } = this.G; return this.loading ||= import('../gulag/gulag.js').then(async M => { this.g = await M.createGulag({ renderer, pipeline, audio, quality: this.G.quality, loadAnimal: (id, o) => stage.loadAnimal(id, { quality: 'low', ...o }) }); await this.g.preload?.(); }).catch(e => { console.warn('gulag', e); this.g = null; }); }
+  get active() { return !!this.cur; }
+  reset() { if (this.cur) this.finish(); this.done.clear(); }
+  /** Which duel concerns me right now? */
+  pick(m, me) { for (const d of m.D) { if (d[D.OVER] || this.done.has(d[D.ID])) continue; if (d[D.A] === me || d[D.B] === me) return d; } if (m.ph === PHASE.SHOWDOWN && !this.G.finalCam) for (const d of m.D) if (!d[D.OVER] && !this.done.has(d[D.ID]) && !(this.G.session.isBot(d[D.A]) && this.G.session.isBot(d[D.B]))) return d; return null; }
+
+  update(dt) {
+    const { session: s, ui, input: I, camera } = this.G, m = s.m, now = s.now(); if (!m) return; const c = this.cur;
+    if (!c) { const d = this.pick(m, s.id); if (d && now >= d[D.T0] && this.g) this.start(d); return; }
+    const d = m.D.find(q => q[D.ID] === c.id), g = this.g; if (!d) { this.finish(); return; } if (d[D.OVER] && c.phase !== 'over' && c.phase !== 'end') { c.phase = 'over'; c.t = 2.6; c.winner = d[D.WINNER]; } // decided elsewhere (somebody left)
+    if (c.phase === 'over') { c.t -= dt; if (c.t <= 0) { this.finish(); return; } }
+    if (c.phase === 'duel') { const st = s.net.peers; for (const side of ['a', 'b']) { if (side === c.side) continue; const id = c[side].id, bot = s.isBot(id), src = bot ? st.get(c[side === 'a' ? 'b' : 'a'].id)?.state.df : st.get(id)?.state.d; if (src && src[0] === c.id && src !== c['r' + side]) { c['r' + side] = src; g.setRemote(side, src.slice(1)); } } }
+    if (c.side) { const k = I.locked || I.free; g.input({ dx: k ? I.dx : 0, dy: k ? I.dy : 0, mx: k ? (I.key('KeyD', 'ArrowRight') ? 1 : 0) - (I.key('KeyA', 'ArrowLeft') ? 1 : 0) : 0, mz: k ? (I.key('KeyW', 'ArrowUp') ? 1 : 0) - (I.key('KeyS', 'ArrowDown') ? 1 : 0) : 0, sprint: I.key('ShiftLeft', 'ShiftRight'), crouch: I.key('KeyC', 'ControlLeft'), fire: k && I.clicked, reload: I.pressed('KeyR') }); }
+    g.update(dt); if (c.phase !== 'rage') { const h = g.hud || {}; ui.hud({ role: 'gulag', names: c.side ? { me: c[c.side].name, foe: c[c.side === 'a' ? 'b' : 'a'].name } : { a: c.a.name, b: c.b.name }, hpMe: h.hpMe, hpFoe: h.hpFoe, ammo: h.ammo, mag: DUEL.mag, time: h.time, countdown: h.countdown, message: h.message, spectator: !c.side, locked: I.locked || I.free || !c.side, crosshair: h.crosshair }); }
+  }
+  start(d) {
+    const { session: s, ui, audio, cam } = this.G, info = id => { const r = s.m.P.find(r => r[P.ID] === id); return { id, name: r?.[P.NAME] || '?', look: r?.[P.LOOK] | 0, bot: !!r?.[P.BOT] }; }; const a = info(d[D.A]), b = info(d[D.B]), side = a.id === s.id ? 'a' : b.id === s.id ? 'b' : null; const c = this.cur = { id: d[D.ID], a, b, side, phase: 'rage', gap: d[D.GAP], seed: d[D.SEED] }; if (cam.active) cam.skip(); this.G.sniper.end(); ui.hud(null); ui.caption(null); audio.ambience('off');
+    const show = cue => ui.screen('dispute', { a: a.name, b: b.name, gapMs: c.gap, cue, me: side || undefined }); show(null); this.g.playRage({ a: { name: a.name, look: a.look }, b: { name: b.name, look: b.look }, gapMs: c.gap, seed: c.seed, onCue: name => { if (c !== this.cur) return; clearInterval(c.timer); if (name === 'stare') show({ a: 'That was mine.', b: 'That was mine.' }); else if (name === 'tantrum') { let k = c.seed % 8; show(k); c.timer = setInterval(() => { if (this.cur !== c || c.phase !== 'rage') clearInterval(c.timer); else show(++k % 8); }, 1150); } else if (name === 'silence') show({ a: '...', b: '...' }); else if (name === 'trapdoor') show({ a: 'Oh.', b: 'No.' }); else if (name === 'fall' || name === 'end') show(null); }, onDone: () => { if (this.cur === c && c.phase === 'rage') this.duel(c); } });
+  }
+  duel(c) {
+    const { session: s, ui, audio } = this.G; c.phase = 'duel'; ui.screen(null); const foe = c.side ? c[c.side === 'a' ? 'b' : 'a'] : null, me = c.side ? s.me : null, mods = merge(me?.[P.AUG]); if (c.side) this.G.input.active = true; const sideNo = c.side === 'b' ? 1 : 0;
+    this.g.startDuel({ me: c.side, a: { name: c.a.name, look: c.a.look }, b: { name: c.b.name, look: c.b.look }, foeBot: foe?.bot ? s.m.o.botSkill : null, mods: { duelHp: mods.duelHp }, seed: c.seed, onState: arr => { if (c.side) s.net.set({ d: [c.id, ...arr] }); }, onFoeState: arr => { if (foe?.bot) s.net.set({ df: [c.id, ...arr] }); }, onEvent: e => { if (c.side) s.send('duel', c.id, sideNo, e); }, onResult: r => { if (this.cur !== c || c.phase !== 'duel') return; c.phase = 'over'; c.t = 3.4; c.winner = c[r.winner].id; if (c.side) s.send('dend', c.id, c.winner); } });
+  }
+  event(from, a) { const c = this.cur; if (c && a[0] === c.id && from !== this.G.session.id) this.g.remoteEvent(a[2], a[1] ? 'b' : 'a'); }
+  finish() {
+    const { session: s, ui, audio, sniper } = this.G, c = this.cur; if (!c) return; clearInterval(c.timer); this.cur = null; this.done.add(c.id); this.g?.stop(); ui.hud(null); ui.screen(null); s.net.set({ d: null, df: null }); audio.ambience('forest'); this.G.camera.near = 0.08; if (!c.side) return; const m = s.m, won = c.winner === s.id, hunting = m.ph === PHASE.HUNT; ui.feed({ kind: 'gulag', me: true, text: won ? 'won the duel, back to the nest' : 'lost the duel' }); if (hunting && won) { sniper.begin(); this.G.phaseUi(); } else if (hunting) this.G.bench();
+  }
+  /** Draws the gulag instead of the forest. */
+  render(dt) { this.g.render(dt); }
+}
