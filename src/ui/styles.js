@@ -310,6 +310,7 @@ const CSS = `
 
 /* ---------------------------------------------------------------- toasts */
 .fg-toasts { position: absolute; left: 50%; bottom: 24%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6u; }
+.fg-toasts.is-high { top: 78u; bottom: auto; }                                            /* the animal runs in the middle of the picture: keep it free */
 .fg-toast { padding: 10u 18u; font: 600 max(16px, 24u)/1.1 var(--cond); background: rgb(var(--pine) / .92); animation: fg-pop 160ms cubic-bezier(.2, .8, .2, 1) both; }
 .fg-toast.is-out { animation: fg-out 160ms ease-in both; }
 @keyframes fg-pop { from { opacity: 0; transform: translateY(8u); } }

@@ -49,7 +49,7 @@ export function createUI(root, { on = () => {} } = {}) {
     cur = { name, data: { ...data }, view: SCREENS[name](ctx) }; cur.view.update(cur.data); stage.append(cur.view.el);
   }
 
-  function hudUpdate(d) { lastHud = d || null; hud.update(d); }
+  function hudUpdate(d) { lastHud = d || null; flag(toasts, 'is-high', d?.role === 'prey' && d.hide == null); hud.update(d); }
 
   /** Short message in the middle, for 2.6 seconds. */
   function toast(msg, seconds = 2.6) {
