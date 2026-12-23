@@ -201,7 +201,7 @@ const CSS = `
 .fg-pic { position: relative; display: block; overflow: hidden; background: linear-gradient(160deg, #3b4b3b, #232f26 70%); color: #cdd8c2; }
 .fg-pic .fg-plate { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fg-pic .fg-plate text { font-family: var(--cond); font-weight: 600; }
-.fg-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: fg-in 200ms ease-out both; }
+.fg-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: fg-in 200ms ease-out both; } .fg-pic img:first-child:not(:last-child) { object-fit: cover; filter: blur(12px); scale: 1.25; }  /* the whole animal always fits; behind it, for the edges, the same picture out of focus */
 .fg-pic small { position: absolute; left: 12u; top: 8u; font-size: var(--t1); color: var(--sage); }
 
 .fg-animal .fg-pic { height: min(216u, 27vh); }
@@ -430,7 +430,7 @@ const CSS = `
 .fg-late.is-hot { color: var(--blaze-hi); } .fg-late.is-hot .fg-late__bar > i { background: var(--blaze); } .fg-late.is-max span { font-weight: 800; }
 .fg-hpbar { width: 250u; font: 700 max(15px, 22u)/1 var(--cond); text-align: center; } .fg-hpbar .fg-n { --n: 30; display: block; height: 15u; margin-bottom: 6u; }
 .fg-vol { position: fixed; right: max(12px, 18u); top: max(10px, 14u); z-index: 6; display: flex; flex-direction: row-reverse; align-items: center; gap: 8u; pointer-events: auto; font: 600 max(14px, 19u)/1 var(--cond); } .fg.is-hosted .fg-vol { right: 224px; }
-.fg-vol__b { display: flex; align-items: center; gap: 7u; padding: 7u 9u; font-size: max(18px, 26u); background: rgb(var(--deep) / .42); cursor: pointer; } .fg-vol__b .fg-k { height: 22u; min-width: 22u; font-size: max(11px, 14u); opacity: .75; } .fg-vol__b:hover { background: var(--chalk); color: rgb(var(--pine)); } .fg-vol.is-quiet .fg-vol__b { color: var(--blaze-hi); } .fg-vol__b span { display: grid; }
+.fg-vol__b { display: flex; align-items: center; gap: 7u; padding: 7u 9u; font-size: max(18px, 26u); background: rgb(var(--deep) / .42); cursor: pointer; } .fg-vol__b .fg-k { height: 22u; min-width: 22u; font-size: max(11px, 14u); opacity: .75; } .fg-vol__b:hover { background: var(--chalk); color: rgb(var(--pine)); } .fg-vol.is-quiet .fg-vol__b { color: var(--blaze-hi); } .fg-vol__b span { display: grid; } .fg-full[hidden], .fg-full__w[hidden] { display: none; } .fg-full__w { font: inherit; font-size: max(13px, 18u); letter-spacing: .01em; }
 .fg-vol__box { display: none; align-items: center; gap: 12u; padding: 9u 14u; background: rgb(var(--pine) / .94); } .fg-vol.is-open .fg-vol__box { display: flex; } .fg-vol__box .fg-range { width: 170u; } .fg-vol__box output { min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }
 .fg-vol__m { padding: 7u 11u; font: inherit; background: rgb(170 185 158 / .2); cursor: pointer; } .fg-vol__m:hover { background: var(--chalk); color: rgb(var(--pine)); } .fg.is-cine .fg-vol { visibility: hidden; }
 .fg-step { display: inline-flex; align-items: center; } .fg-step button { width: max(30px, 36u); height: max(30px, 36u); font: 700 max(18px, 26u)/1 var(--cond); background: rgb(170 185 158 / .2); cursor: pointer; } .fg-step button:hover:not([disabled]) { background: var(--chalk); color: rgb(var(--pine)); } .fg-step button[disabled] { opacity: .35; cursor: default; } .fg-step b { min-width: 2.2em; text-align: center; font: 700 max(18px, 26u)/1 var(--cond); font-variant-numeric: tabular-nums; } .fg-step.is-locked b { opacity: .45; }

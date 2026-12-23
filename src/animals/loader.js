@@ -57,7 +57,7 @@ class Asset {
       const G = new THREE.BufferGeometry(); for (const k in at) G.setAttribute(k, at[k]); G.setIndex(new THREE.BufferAttribute(g.n > 65535 ? Uint32Array.from(keep) : Uint16Array.from(keep), 1)); return this.geo[key] = G;
     }
     // skin + eyes + horns + hair cards in one buffer
-    const ex = [...eyeParts(this.eyes, lod), ...this.parts.map(p => lod >= 2 && p.kind === KIND.hair ? thin(p, 2) : p)]; const G = new THREE.BufferGeometry();
+    const ex = [...eyeParts(this.eyes, lod), ...this.parts.map(p => lod >= 2 && p.kind === KIND.hair && !p.solid ? thin(p, 2) : p)]; const G = new THREE.BufferGeometry();
     if (!ex.length) { for (const k in at) G.setAttribute(k, at[k]); G.setIndex(new THREE.BufferAttribute(Uint16Array.from(idx), 1)); return this.geo[key] = G; }
     const all = merge(g, idx, ex); const A = attributes(all); for (const k in A) G.setAttribute(k, A[k]); G.setIndex(new THREE.BufferAttribute(all.n > 65535 ? all.idx : Uint16Array.from(all.idx), 1)); return this.geo[key] = G;
   }
@@ -114,7 +114,7 @@ function subdivide(g) {
 
 // ---- extra pieces: horns, hair cards, eyes
 function decodeParts(parts, S) {
-  return parts.map(p => { const n = p.pos.length / 3, s = p.scale || S[0], g = { n, kind: KIND[p.kind] ?? 2, pos: Float32Array.from(p.pos, v => v * s), uv: p.uv ? Float32Array.from(p.uv, v => v / 1000) : new Float32Array(n * 2), bi: new Uint8Array(n * 4), bw: new Uint8Array(n * 4), col: new Uint8Array(n * 4), idx: Uint32Array.from(p.idx), fur: new Uint8Array(n), ao: p.ao ? Uint8Array.from(p.ao) : new Uint8Array(n).fill(235), gl: new Uint8Array(n).fill((p.gloss ?? 0.4) * 255), flow: new Float32Array(n * 3) };
+  return parts.map(p => { const n = p.pos.length / 3, s = p.scale || S[0], g = { n, kind: KIND[p.kind] ?? 2, solid: !!p.solid, pos: Float32Array.from(p.pos, v => v * s), uv: p.uv ? Float32Array.from(p.uv, v => v / 1000) : new Float32Array(n * 2), bi: new Uint8Array(n * 4), bw: new Uint8Array(n * 4), col: new Uint8Array(n * 4), idx: Uint32Array.from(p.idx), fur: new Uint8Array(n), ao: p.ao ? Uint8Array.from(p.ao) : new Uint8Array(n).fill(235), gl: new Uint8Array(n).fill((p.gloss ?? 0.4) * 255), flow: new Float32Array(n * 3) };
     for (let i = 0; i < n; i++) { if (p.bi) for (let k = 0; k < 4; k++) { g.bi[i * 4 + k] = p.bi[i * 4 + k]; g.bw[i * 4 + k] = p.bw[i * 4 + k]; } else { g.bi[i * 4] = p.b; g.bw[i * 4] = 255; } const c = p.col.length > 3 ? i * 3 : 0; g.col.set([p.col[c], p.col[c + 1], p.col[c + 2], 255], i * 4); if (p.dir) for (let k = 0; k < 3; k++) g.flow[i * 3 + k] = p.dir[i * 3 + k] / 127; }
     weld(g); normals(g); if (p.nor) for (let i = 0; i < n * 3; i++) g.nor[i] = p.nor[i] / 127; return g; });
 }

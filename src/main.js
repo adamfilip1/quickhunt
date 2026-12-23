@@ -45,7 +45,9 @@ async function boot() {
 }
 /** First guess for the picture quality; the frame rate corrects it later. */
 function guess(r) { const gl = r.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), n = String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''); if (/swiftshader|llvmpipe|software|basic render/i.test(n)) return 'low'; if (/intel.*(hd|uhd)|iris(?! xe)|mali|adreno|powervr/i.test(n)) return 'low'; if (/rtx|radeon rx [67]|apple m[2-9]|m1 (pro|max|ultra)/i.test(n)) return 'high'; return 'medium'; }
-function resize() { const w = innerWidth, h = innerHeight, base = Math.min(devicePixelRatio || 1, G.quality === 'low' ? 1 : G.quality === 'medium' ? 1.25 : 1.5); G.scale ||= 1; G.pipeline.setSize(w, h, Math.max(0.4, base * G.scale)); G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); if (G.stage) G.stage.pixels = h * base * G.scale; }
+/** How many pixels the forest is drawn with: in all, not per window, so it looks as good in a small window as in full screen. Scope, crosshair and grain always get the full resolution of the screen. */
+const PIXELS = { low: 1.35e6, medium: 2.4e6, high: 4.6e6, ultra: 7.5e6 }, FINEST = { low: 1.3, medium: 1.7, high: 2, ultra: 2.25 }, CRISP = { low: 1.25, medium: 1.5, high: 2, ultra: 2 };
+function resize() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), q = PIXELS[G.quality] ? G.quality : 'high'; G.scale ||= 1; const fine = Math.max(0.35, Math.min(FINEST[q], Math.sqrt(PIXELS[q] / (w * h))) * G.scale); G.pipeline.setSize(w, h, Math.min(devicePixelRatio || 1, CRISP[q]), fine); G.camera.aspect = w / h; G.camera.updateProjectionMatrix(); if (G.stage) G.stage.pixels = h * fine; pace.skip = 8; }
 /** The slider follows the ear, not the voltage: half way down sounds half as loud. */
 function volumes() { const v = ui.values(); G.audio.setVolume({ master: v.muted ? 0 : v.master ** 2, effects: v.effects, music: v.music }); G.mic.setSensitivity(v.mic); G.sniper?.sens(); }
 
@@ -134,7 +136,7 @@ function onEvent(from, type, a) {
 }
 
 // ---- every frame --------------------------------------------------------------------------------------------------------------------------
-let last = 0, slow = 0, samples = [], burrowed = false; const v3 = new THREE.Vector3(), V3 = new THREE.Vector3();
+let last = 0, samples = [], burrowed = false; const v3 = new THREE.Vector3(), V3 = new THREE.Vector3();
 function frame(t) { requestAnimationFrame(frame); if (G.manual) return; step(Math.min(0.1, Math.max(0.001, (t - last) / 1000)), t); last = t; }
 function step(dt, t = performance.now()) {
   G.time += dt; G.frames++; const s = G.session, I = G.input, S = G.stage, m = s?.m; I.edge(dt); s?.tick(dt); if (I.pressed('Escape') && G.input.active && !I.locked && !ui.settingsOpen && !ui.needsMouse) ui.settings(true);
@@ -162,6 +164,13 @@ function spectate(dt, m) { const s = G.session; if (G.input.clicked) G.watch++; 
 /** The forest behind the menus: slow shots of real corners of the map. */
 const SHOTS = [[-3.6, 1.6, 21.6, -20, 0.5, 13, 46], [9, 1.3, 17, 4, 1.2, -8, 50], [-28, 2.2, -14, -10, 1.0, -4, 44], [24, 5.2, 31, 2, 0.8, 2, 42]];
 function menu(dt, quiet) { const M = G.menu ||= { t: 0, shot: 0, wild: null }; M.t += dt; if (M.wild && !quiet) { M.wild.update(dt, G.time * 1000); G.stage.crowd(G.stage.wild, M.wild.list.map(w => { const q = w.c.state; return { sp: w.sp.index, at: [q.x, q.z, q.yaw, q.v, q.act, q.hp] }; }), r => SPECIES[r.sp].id, dt, G.time); } const T = 16; if (M.t > T) { M.t = 0; M.shot = (M.shot + 1) % SHOTS.length; } const [x, y, z, tx, ty, tz, fov] = SHOTS[M.shot], k = (M.t / T - 0.5) * 2.4, dx = tx - x, dz = tz - z, l = Math.hypot(dx, dz), H = (a, b) => Math.max(G.map.heightAt(a, b), G.map.inPond(a, b) ? G.map.pond.level : -99), px = x - dz / l * k, pz = z + dx / l * k; look(px, H(px, pz) + y, pz, tx, H(tx, tz) + ty, tz, fov); G.opts = { dof: { focus: l * 0.62, aperture: 0.0055 }, fade: Math.max(0, 1 - M.t / 0.9, (M.t - T + 0.9) / 0.9), saturation: 1 }; }
-/** Keep it smooth: change the resolution first, the forest only when the player asks for 'auto'. */
-function watch(dt) { if (document.hidden || Q.has('fixed')) return; samples.push(dt); if (samples.length < 45) return; samples.sort((a, b) => a - b); const ms = samples[22] * 1000; samples = []; if (G.session?.m?.ph === PHASE.HUNT) G.frameMs = G.frameMs ? G.frameMs * 0.7 + ms * 0.3 : ms; const auto = ui.values().quality === 'auto' && !Q.has('q'); if (ms > 21) slow++; else if (ms < 12.5) slow--; else slow = Math.sign(slow) * Math.max(0, Math.abs(slow) - 1); if (slow >= 2) { slow = 0; if (G.scale > 0.62) { G.scale = Math.max(0.6, G.scale - 0.12); resize(); } else if (auto && G.quality !== 'low' && !G.session?.m?.ph) { quality(G.quality === 'ultra' ? 'high' : G.quality === 'high' ? 'medium' : 'low'); G.scale = 0.85; } } else if (slow <= -4) { slow = 0; if (G.scale < 1) { G.scale = Math.min(1, G.scale + 0.08); resize(); } } }
+/** Keep it smooth. Frames take too long: draw fewer pixels, then a simpler forest if the player left that to us. Time to spare: more pixels again. A 60 Hz screen never
+    shows time to spare, so that is found out by trying, less and less often if it does not work out. And if fewer pixels do not help, it was not their fault: take them back. */
+const pace = { slow: 0, fine: 0, skip: 0, next: 0, wait: 15000, tried: -1e9, from: null, hold: 0 };
+function watch(dt) {
+  if (document.hidden || Q.has('fixed')) { samples.length = 0; return; } if (pace.skip > 0) { pace.skip--; return; } samples.push(dt); if (samples.length < 45) return; samples.sort((a, b) => a - b); const ms = samples[22] * 1000, now = performance.now(), auto = ui.values().quality === 'auto' && !Q.has('q'), set = v => { G.scale = v; resize(); }; samples = [];
+  if (G.session?.m?.ph === PHASE.HUNT) G.frameMs = G.frameMs ? G.frameMs * 0.7 + ms * 0.3 : ms; if (ms > 21) { pace.slow++; pace.fine = 0; } else if (ms < 18.4) { pace.fine++; pace.slow = 0; } else pace.slow = pace.fine = 0;
+  if (pace.slow >= 2 && now > pace.hold) { pace.slow = 0; if (now - pace.tried < 9000) { pace.wait = Math.min(240000, pace.wait * 2); pace.next = now + pace.wait; }
+    if (pace.from && pace.from.scale - G.scale > 0.22 && ms > pace.from.ms * 0.93) { set(pace.from.scale); pace.from = null; pace.hold = now + 90000; return; } if (G.scale > 0.62) { pace.from ||= { ms, scale: G.scale }; set(Math.max(0.6, G.scale - 0.12)); } else if (auto && G.quality !== 'low' && !G.session?.m?.ph) { quality(G.quality === 'ultra' ? 'high' : G.quality === 'high' ? 'medium' : 'low'); G.scale = 0.85; pace.from = null; } }
+  else if (pace.fine >= (ms < 12.5 ? 3 : 5)) { pace.from = null; if (G.scale < 1 && now > pace.next) { pace.fine = 0; pace.tried = now; pace.next = now + pace.wait; set(Math.min(1, G.scale + 0.1)); } } }
 G.step = step; boot().catch(e => { console.error(e); stats.failed('nacteni', e.message); ui.screen('waiting', { title: 'The forest did not load', sub: 'Reload the page to try again. ' + (e.message || '') }); window.__failed = String(e.stack || e); });

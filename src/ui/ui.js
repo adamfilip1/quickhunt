@@ -1,7 +1,7 @@
 // The interface: DOM and CSS over the canvas. Entry point of src/ui, contract in SPEC.md 4.9, data shapes in README.md.
 import { h, add, flag } from './dom.js';
 import { installStyles } from './styles.js';
-import { keyText, volumeKnob } from './parts.js';
+import { keyText, volumeKnob, fullButton } from './parts.js';
 import { createHud } from './hud.js';
 import { createStore, createSettings } from './settings.js';
 import { loading, title, lobby } from './menus.js';
@@ -24,8 +24,8 @@ export function createUI(root, { on = () => {} } = {}) {
     openSettings: () => settings(true), closeSettings: () => settings(false),
   };
   const hud = createHud(ctx), panel = createSettings(ctx), stage = h('div.fg-layer'), cap = h('div.fg-layer', { role: 'status' }), toasts = h('div.fg-toasts', { role: 'status' });
-  const knob = volumeKnob(ctx), knocked = h('div.fg-knock', { hidden: true }); if (window.claude) root.classList.add('is-hosted');   // the platform has its own buttons in that corner
-  add(root, hud.el, knocked, stage, cap, toasts, knob.el, panel.el); meters.add(hud.meter); meters.add(panel.meter);
+  const full = fullButton(), knob = volumeKnob(ctx), knocked = h('div.fg-knock', { hidden: true }); if (window.claude) root.classList.add('is-hosted');   // the platform has its own buttons in that corner
+  knob.el.append(full.el); add(root, hud.el, knocked, stage, cap, toasts, knob.el, panel.el); meters.add(hud.meter); meters.add(panel.meter);
   let cur = null, capSig = '', lastHud = null, settingsOpen = false, back = null;
 
   // ---- sounds for everything clickable, one listener each
@@ -46,7 +46,7 @@ export function createUI(root, { on = () => {} } = {}) {
     if (name === 'gulag') { screen(null); hudUpdate({ role: 'gulag', ...data }); return; }
     if (name && cur?.name === name) { Object.assign(cur.data, data); cur.view.update(cur.data); return; }
     if (cur) { const old = cur.view; cur = null; old.destroy?.(); old.el.inert = true; old.el.classList.add('is-out'); setTimeout(() => old.el.remove(), 120); }
-    if (!name) return;
+    full.wide = NEEDS_MOUSE.has(name) && name !== 'result'; if (!name) return;
     if (!SCREENS[name]) { console.warn(`ui.screen: no screen called "${name}"`); return; }
     cur = { name, data: { ...data }, view: SCREENS[name](ctx) }; cur.view.update(cur.data); stage.append(cur.view.el);
   }

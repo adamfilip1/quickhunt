@@ -55,7 +55,7 @@ export class AnimalModel {
   setFade(v) { this.fade = v; this.applyFade(); }
   /** pixelsTall: height of the animal on screen */
   setDetail(px) {
-    const q = this.quality, k = LAYERS[q] || 1, lp = q === 'low' ? px * 0.5 : px, lod = lp > 260 ? 0 : lp > 70 || !this.asset.lodIdx.length ? 1 : 2, base = px > 800 ? 22 : px > 450 ? 15 : px > 230 ? 10 : px > 110 ? 6 : px > 50 ? 3 : 0; let n = this.fuzz ? Math.round(base * k * this.coat.layers) : 0; if (n > 0) n = Math.max(2, n);
+    const q = this.quality, k = LAYERS[q] || 1, lp = q === 'low' ? px * 0.5 : px, lod = lp > 260 ? 0 : lp > 70 || !this.asset.lodIdx.length ? 1 : 2, base = px > 800 ? 22 : px > 450 ? 15 : px > 230 ? 10 : px > 110 ? 6 : px > 50 ? 3 : 0; let n = this.fuzz && lod < 2 ? Math.round(base * k * this.coat.layers) : 0; /* the coarse body far away has no fur: the two would cut through each other */ if (n > 0) n = Math.max(2, n);
     if (lod !== this.lod) { this.base.geometry = this.asset.geometry(lod, false); if (this.outline) this.outline.geometry = this.asset.geometry(1, false); } if (this.fuzz && (lod !== this.lod || n !== this.layers) && n > 0) { this.fuzz.geometry.dispose(); this.fuzz.geometry = this.shellGeometry(Math.min(1, lod), n); }
     this.lod = lod; this.layers = n; this.uniforms.uShells.value = Math.min(1, n / 5); this.applyFade();
   }

@@ -58,6 +58,15 @@ export function volumeKnob(ctx) {
   const api = { el, paint, mute() { ctx.set('muted', !v.muted); if (!v.muted && v.master === 0) ctx.set('master', .5); pop = true; paint(); hold(1500); }, nudge(d) { ctx.set('master', clamp(Math.round((v.master + d) * 20) / 20, 0, 1)); ctx.set('muted', false); pop = true; paint(); hold(1500); } }; return api;
 }
 
+/** Full screen, next to the loudspeaker. While there is a mouse to click with, it says so in words: the forest looks best without the browser around it. */
+export function fullButton() {
+  const doc = document, page = doc.documentElement, can = !!(page.requestFullscreen || page.webkitRequestFullscreen) && (doc.fullscreenEnabled ?? doc.webkitFullscreenEnabled ?? true), face = h('span'), word = h('b.fg-full__w'), btn = h('button.fg-vol__b.fg-full', { type: 'button', 'aria-label': 'Full screen', title: 'Full screen', hidden: !can, onclick: () => toggle() }, face, word); let wide = false, last = null;
+  const on = () => !!(doc.fullscreenElement || doc.webkitFullscreenElement), big = () => on() || (innerWidth >= screen.width - 2 && innerHeight >= screen.height - 2); /* F11 counts too */
+  const paint = () => { const f = on(), b = big(), sig = f + '|' + b + '|' + wide; if (sig === last) return; last = sig; face.replaceChildren(icon(f ? 'unfull' : 'full')); text(word, wide && !b ? 'Looks best in full screen' : ''); word.hidden = !(wide && !b); btn.hidden = !can || (b && !f); };
+  async function toggle() { try { if (on()) { await (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc); return; } await (page.requestFullscreen ? page.requestFullscreen({ navigationUI: 'hide' }) : page.webkitRequestFullscreen()); await navigator.keyboard?.lock?.(['Escape']); /* Chrome: Escape opens the pause panel instead of leaving full screen; hold it to leave */ } catch { /* not allowed here */ } }
+  for (const e of ['fullscreenchange', 'webkitfullscreenchange']) doc.addEventListener(e, () => { if (!on()) navigator.keyboard?.unlock?.(); paint(); }); addEventListener('resize', paint); paint(); return { el: btn, set wide(v) { wide = v; paint(); }, paint };
+}
+
 /** A slider with its value next to it. set(value) */
 export function slider({ min, max, step, format = v => v, label }, oninput) {
   const out = h('output'), el = h('input.fg-range', { type: 'range', min, max, step, 'aria-label': label });
@@ -79,7 +88,7 @@ export function picture(id, { note = false } = {}) {
   const sp = SPECIES_BY_ID[id], el = h('span.fg-pic', { role: 'img', 'aria-label': sp ? sp.name : id }); if (!sp) return el;
   const back = [plate(sp), note && h('small', null, 'No photo on file')];
   if (known.get(id) !== true) add(el, back);
-  if (known.get(id) !== false) { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.onload = () => { known.set(id, true); el.replaceChildren(im); }; im.onerror = () => { known.set(id, false); if (!el.firstChild) add(el, back); }; im.src = CARDS + id + '.webp'; }
+  if (known.get(id) !== false) { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.onload = () => { known.set(id, true); el.replaceChildren(im.cloneNode(), im); }; im.onerror = () => { known.set(id, false); if (!el.firstChild) add(el, back); }; im.src = CARDS + id + '.webp'; }
   return el;
 }
 
