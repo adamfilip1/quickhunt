@@ -3,6 +3,7 @@
 import { h, s, add, text, show, flag, css, attr, level, list, replay, num, signed, mmss, clamp, Counter } from './dom.js';
 import { icon } from './icons.js';
 import { key, keyText, ruler, micMeter, pips, chip } from './parts.js';
+import { createRadar } from './radar.js';
 import { SPECIES_BY_ID } from '../animals/species.js';
 import { AUGMENT_BY_ID } from '../core/augments.js';
 
@@ -16,6 +17,8 @@ export function createHud(ctx) {
   const clock = h('div.fg-clock', { role: 'timer' }), info = h('p.fg-tl__info'), feed = h('ul.fg-feed', { 'aria-live': 'polite' }), tl = h('div.fg-tl', null, clock, info, feed);
   // ---- top middle, animal only
   const eyes = h('ul'), seenT = h('span'), seen = h('div.fg-seen', null, seenT, eyes), hideN = h('b'), hide = h('div.fg-hide', null, h('span', null, 'Hide'), hideN, h('p', null, 'They are blindfolded. For now.')), tc = h('div.fg-tc', null, hide, seen);
+  // ---- animal only: the little map, and a sign over every nest
+  const radar = createRadar(), signs = h('div.fg-signs');
   const shhT = h('span'), shh = h('div.fg-shh', null, h('b', null, 'SHHH'), shhT);
   // ---- right: the others
   const players = h('ul.fg-players');
@@ -32,7 +35,7 @@ export function createHud(ctx) {
   const edgeT = h('span'), edge = h('div.fg-edge', null, icon('pointer'), edgeT), ask = h('div.fg-ask', null, icon('mouse'), h('span'));
   // ---- gulag
   const fighter = () => { const n = h('b'), a = pips(), r = ruler(25, 1); return { n, a, r, el: h('div.fg-duel__who', null, a.el, n, r) }; }, L = fighter(), R = fighter(), dClock = h('div.fg-clock'), duel = h('div.fg-duel', null, L.el, dClock, R.el), cntN = h('b'), cntT = h('p'), count = h('div.fg-count', null, cntN, cntT), cross = s('svg', { viewBox: '-20 -20 40 40', class: 'fg-cross', 'aria-hidden': 'true' }, s('path', { d: 'M0-15v8M0 15V7M-15 0h8M15 0H7M-1.3 0h2.6' })), crossBox = h('div.fg-mid', null, cross);
-  const el = h('div.fg-hud', null, h('div.fg-scrim'), mid, tl, tc, players, bl, bc, br, edge, duel, crossBox, count, ask);
+  const el = h('div.fg-hud', null, h('div.fg-scrim'), signs, mid, tl, tc, radar.el, players, bl, bc, br, edge, duel, crossBox, count, ask);
   show(shh, false); show(el, false);
 
   let last = null, shhTill = 0, lastSec = null, lastPts = null, lastCount = '';
@@ -75,9 +78,11 @@ export function createHud(ctx) {
   }
 
   function prey(d) {
-    const hiding = d.hide !== undefined && d.hide !== null; show(hide, hiding); show(seen, !hiding && d.seenBy !== undefined); show(clock, !hiding); if (hiding) { const n = Math.ceil(d.hide); text(hideN, n); flag(hideN, 'is-late', n <= 3); if (n !== lastSec) { if (lastSec !== null && n < lastSec && n > 0) ctx.sfx(n <= 3 ? 'tickLast' : 'tick'); lastSec = n; } } else clockAt(d.time);
+    const hiding = d.hide !== undefined && d.hide !== null; show(hide, hiding); show(clock, !hiding); if (hiding) { const n = Math.ceil(d.hide); text(hideN, n); flag(hideN, 'is-late', n <= 3); if (n !== lastSec) { if (lastSec !== null && n < lastSec && n > 0) ctx.sfx(n <= 3 ? 'tickLast' : 'tick'); lastSec = n; } } else clockAt(d.time);
     text(info, hiding ? '' : [d.rounds ? `Round ${d.round} of ${d.rounds}` : '', 'they give up at zero'].filter(Boolean).join(', '));
-    const n = d.seenBy || 0; text(seenT, n ? `Seen by ${n}` : 'Nobody sees you'); flag(seen, 'is-safe', !n); if (eyes._n !== n) { eyes._n = n; eyes.replaceChildren(...Array.from({ length: Math.min(n, 10) }, () => h('li', null, icon('eye')))); }
+    const n = d.seenBy || 0, who = d.snipers || [], by = who.filter(q => q.see > 0).map(q => q.name); text(seenT, !n ? (hiding ? 'Nobody will see you here' : 'Nobody sees you') : n > 2 ? `${n} of ${who.length} ${hiding ? 'will see you here' : 'see you'}` : `${by.join(' and ')} ${hiding ? 'will see you here' : n > 1 ? 'see you' : 'sees you'}`); flag(seen, 'is-safe', !n); if (eyes._n !== n) { eyes._n = n; eyes.replaceChildren(...Array.from({ length: Math.min(n, 10) }, () => h('li', null, icon('eye')))); }
+    show(radar.el, !!d.radar); if (d.radar) radar.update(d.radar);
+    list(signs, who.filter(q => q.on), q => q.id, () => h('div.fg-sign3', null, h('i'), h('b')), (e, q) => { css(e, 'transform', `translate(${(50 + q.sx * 50).toFixed(2)}vw, ${(50 - q.sy * 50).toFixed(2)}vh)`); text(e.lastChild, q.name); const st = q.see > 0 ? 'eye' : 'eyeOff'; if (e._i !== st) { e._i = st; e.firstChild.replaceChildren(icon(st)); } flag(e, 'is-sees', q.see > 0); flag(e, 'is-aim', q.aim > 0.5); });
     const t = d.survived || 0; show(alive, !hiding); show(earn, !hiding); text(aliveN, t.toFixed(1)); text(earnN, num(d.points));
     const m = d.mic; show(voice, !!m); if (m) { if (m.level !== undefined) meter.set(m.level, m.threshold); const on = m.on !== false; show(meter.el, on); if (micI._on !== on) { micI._on = on; micI.replaceChildren(icon(on ? 'mic' : 'mute')); } flag(voice, 'is-loud', on && m.heard); text(micT, on ? '' : 'Microphone off'); }
     const now = performance.now(); if (m?.heard) { if (now > shhTill) { show(shh, true); replay(shh, 'is-new'); } shhTill = now + 1100; const sp = SPECIES_BY_ID[d.species]; text(shhT, sp ? `Everybody heard ${/^[aeiou]/i.test(sp.name) ? 'an' : /^Someone/.test(sp.name) ? '' : 'a'} ${sp.name.charAt(0).toLowerCase() + sp.name.slice(1)}`.replace('  ', ' ') : 'Everybody heard that'); } show(shh, now < shhTill);
@@ -99,7 +104,7 @@ export function createHud(ctx) {
     /** d = null hides everything */
     update(d) {
       if (!d) { if (last !== null) { last = null; show(el, false); feed.replaceChildren(); lastPts = lastSec = null; } return; }
-      if (d.role !== last) { last = d.role; show(el, true); lastSec = null; const sn = last === 'sniper', pr = last === 'prey', gu = last === 'gulag'; for (const x of [optic, dot, ring, sniperL, chips]) show(x, sn); for (const x of [tc, preyL, body]) show(x, pr); for (const x of [duel, count, crossBox]) show(x, gu); for (const x of [tl, bl, bc, br, mid, players]) show(x, !gu); show(edge, false); show(shh, false); ring._busy = undefined; lastPts = null; shhTill = 0; }
+      if (d.role !== last) { last = d.role; show(el, true); lastSec = null; const sn = last === 'sniper', pr = last === 'prey', gu = last === 'gulag'; for (const x of [optic, dot, ring, sniperL, chips]) show(x, sn); for (const x of [tc, preyL, body, radar.el, signs]) show(x, pr); for (const x of [duel, count, crossBox]) show(x, gu); for (const x of [tl, bl, bc, br, mid, players]) show(x, !gu); show(edge, false); show(shh, false); ring._busy = undefined; lastPts = null; shhTill = 0; }
       if (last === 'gulag') { gulag(d); show(ask, d.locked === false); return; }
       if (last === 'sniper') sniper(d); else prey(d);
       others(d.players); if (show(hint, !!d.hint)) keyText(hint, d.hint); if (show(ask, d.locked === false)) text(ask.lastChild, last === 'sniper' ? 'Click to take aim' : 'Click to run for it');

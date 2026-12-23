@@ -2,10 +2,10 @@
 // tier: 1 silver, 2 gold, 3 prismatic. mods multiply (x) or add (+) into the values from baseMods(); see merge().
 export const baseMods = () => ({
   bolt: 1, sway: 1, breath: 1, speed: 1, zoomExtra: 0, points: 1, head: 1, long: 1, pierce: 0, ricochet: 0,
-  hear: 1, early: 0, duelHp: 0, duelPay: 1, talkPay: 0, everyNthFree: 0, lead: 0, ident: 0, mark: 0,
+  hear: 1, early: 0, duelHp: 0, duelPay: 1, talkPay: 0, everyNthFree: 0, lead: 0, first: 1, mark: 0,
   thermal: 0, golden: 0, steer: 0, relocate: 0, crows: 0,
 });
-const MUL = new Set(['bolt', 'sway', 'breath', 'speed', 'points', 'head', 'long', 'hear', 'duelPay']);
+const MUL = new Set(['bolt', 'sway', 'breath', 'speed', 'points', 'head', 'long', 'hear', 'duelPay', 'first']);
 
 export const AUGMENTS = [
   // ---- silver
@@ -17,7 +17,7 @@ export const AUGMENTS = [
   { id: 'headhunter', tier: 1, icon: 'crosshair', name: 'Headhunter',      desc: 'Head shots pay double.', mods: { head: 2 } },
   { id: 'snitch',     tier: 1, icon: 'mic',       name: 'Snitch',          desc: 'Get 15 points every time the animal makes a sound.', mods: { talkPay: 15 } },
   { id: 'longshot',   tier: 1, icon: 'zoom',      name: 'Postal service',  desc: 'Extra 16x zoom. Long shots pay triple.', mods: { zoomExtra: 16, long: 3 } },
-  { id: 'zoologist',  tier: 1, icon: 'book',      name: 'Zoologist',       desc: 'Aim at an animal for a second to see if it is the real one.', mods: { ident: 1 } },
+  { id: 'firstserved', tier: 1, icon: 'clock',    name: 'First served',    desc: 'The first hit of the round pays double if it is yours.', mods: { first: 2 } },
   { id: 'gulagvet',   tier: 1, icon: 'fist',      name: 'Repeat offender', desc: 'Enter the gulag with 50 extra health. Winning pays double.', mods: { duelHp: 50, duelPay: 2 } },
   // ---- gold
   { id: 'allin',      tier: 2, icon: 'dice',      name: 'All or nothing',  desc: 'Head shots pay triple. Any other hit pays half.', mods: { head: 6, points: 0.5 } },

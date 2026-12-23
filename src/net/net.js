@@ -48,7 +48,7 @@ export const isHosted = () => typeof globalThis.claude?.use === 'function';
  * @param {boolean} [o.create] this code is new, so do not wait for others (default: true when there was no code)
  * @param {function} [o.onStatus] hears every status, also those while connecting
  * @param {AbortSignal} [o.signal] to give up while connecting
- * @param {string} [o.server] address of a game server elsewhere, e.g. wss://quickhunt.onrender.com/ws. With 'auto' it comes first and is given
+ * @param {string} [o.server] address of a game server elsewhere, e.g. wss://huntandshoot.onrender.com/ws. With 'auto' it comes first and is given
  *   time to wake up; if it stays silent a new room is made directly between browsers and its code starts with 'd-', so nobody looks in the wrong place
  * @param {string[]} [o.relays] own meeting points for p2p (Nostr relays)   @param {object[]} [o.ice] extra ICE servers for p2p
  */

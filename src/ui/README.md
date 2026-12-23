@@ -50,7 +50,7 @@ ui.screen('title', {
 ui.screen('lobby', {
   code, link?,      // shown in capitals; link only gets a copy button
   players: [{ id, name, me?, host?, ready?, isBot?, look? }],
-  settings: { huntSeconds, laps, minSnipers, botSkill, augments, gulag, wildlife, voice },   // DEFAULTS from config.js fits, extra keys are ignored
+  settings: { huntSeconds, laps, minSnipers, botSkill, augments, gulag, voice },   // DEFAULTS from config.js fits, extra keys are ignored
   canEdit,          // true for the host: rules can be changed, main button = "Start the hunt". false: "I am ready"
   canStart?,        // host only, default true
   mic,              // 'off' | 'on' | 'denied' | 'missing' | 'unavailable'

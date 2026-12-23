@@ -1,8 +1,8 @@
-# Quick Hunt
+# Hunt and Shoot
 
 Rychlá 3D hra do prohlížeče pro partu na Discordu: jeden je zvíře, ostatní na něj míří z hnízd. Nic se neinstaluje.
 
-**Hrát:** <https://adamfilip1.github.io/quickhunt/>
+**Hrát:** <https://huntandshoot.eu>
 
 1. Jeden klikne na **Play with friends** a pošle ostatním odkaz (**Copy link**).
 2. Ostatní odkaz otevřou, napíšou jméno a kliknou na **Join**.

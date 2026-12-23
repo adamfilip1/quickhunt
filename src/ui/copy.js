@@ -10,7 +10,7 @@ export const TIPS = [
   'The giraffe knows it is not hidden. Please do not bring it up.',
   'The turtle earns 18 points a second. We call it danger pay.',
   'Two hits at the same moment are settled like adults: with pistols.',
-  'Shooting the local wildlife costs 50 points. The wildlife considers this low.',
+  'Some animals bring copies of themselves. Shooting a copy costs 50 points.',
   'Birds leave when something big walks underneath them. Take the hint.',
   'A head shot counts as two hits. The animal only noticed one.',
   'Whispering is also talking. So is laughing at the elephant.',
@@ -38,7 +38,7 @@ export const CUES = [
 /** How to play: four steps, drawn in art.js. */
 export const HOWTO = [
   ['Be the animal', 'You get four random ones and a few seconds to choose. Everyone else picks an upgrade for the rifle.'],
-  ['Hide', 'The snipers are blindfolded while you look for cover. One nest can always see you, so do not get comfortable.'],
+  ['Run', 'You get a head start. Your map shows every nest, and an orange line means that one sees you. Sit still and the crows give you away. Half a minute is good, a whole one is legendary.'],
   ['Shut up', 'The animal\'s microphone is live. Say a word and everybody hears a cow, exactly where you are.'],
   ['Shoot, watch, argue', 'Right mouse button or Space for the scope, left to fire. Every shot gets a replay and a measurement. Two hits at once are settled in the gulag.'],
 ];
@@ -47,7 +47,7 @@ export const HOWTO_SCORE = 'The animal scores for every second it survives. Snip
 /** Key list in the pause panel. The lead edits this when a binding changes. [keys, what it does]; keys in the icon form of keys() in parts.js. */
 export const KEYS = {
   Sniper: [['Mouse', 'Aim'], ['RMB Space', 'Look through the scope and back'], ['LMB', 'Shoot'], ['Wheel', 'Zoom'], ['Shift', 'Hold your breath'], ['F', 'Use your active upgrade']],
-  Animal: [['W A S D', 'Move'], ['Shift', 'Sprint'], ['C', 'Crouch and sneak'], ['E', 'Jump'], ['Space', 'Special ability'], ['Mouse', 'Look around']],
+  Animal: [['W A S D', 'Move'], ['Shift', 'Sprint'], ['C', 'Crouch and sneak'], ['E', 'Dodge the way you are pushing'], ['Space', 'Special ability'], ['Mouse', 'Look around']],
   Gulag: [['W A S D', 'Move'], ['LMB', 'Shoot'], ['R', 'Reload'], ['C', 'Crouch'], ['Shift', 'Sprint']],
 };
 
@@ -65,6 +65,12 @@ export const TIER = { 1: ['silver', 'Silver'], 2: ['gold', 'Gold'], 3: ['prism',
 const pick = (a, seed) => a[Math.abs(Math.floor(seed || 0)) % a.length];
 const lower = name => /^(Someone|Land)/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name.toLowerCase();
 
+/** What a survival time is worth: half a minute is good, a whole one almost never happens. */
+export function grade(sec, away) {
+  if (away) return 'The whole minute. That almost never happens.';
+  return sec < 8 ? 'That was a warm-up.' : sec < 16 ? 'Short, but memorable.' : sec < 25 ? 'Respectable.' : sec < 35 ? 'That is a good one.' : sec < 48 ? 'That is a very good one.' : 'So close to the whole minute.';
+}
+
 /**
  * Optional wording for the result screen, in the same voice.
  * @param {{species:{name:string}, who:string, survived:number, by?:string|null, seed?:number}} o  by = who fired the last shot, null = it got away
@@ -72,8 +78,8 @@ const lower = name => /^(Someone|Land)/.test(name) ? name.charAt(0).toLowerCase(
  */
 export function resultText({ species, who, survived, by = null, seed = 0 }) {
   const a = lower(species.name), sec = Math.round(survived), the = a.startsWith('someone') ? a : `the ${a}`, The = the.charAt(0).toUpperCase() + the.slice(1);
-  if (!by) return { title: `${The} got away`, sub: pick([`${who} is unbearable now.`, `${who} would like everyone to know how easy that was.`, `All those rifles, and ${who} is going home for dinner.`, `${who} has already started telling the story.`], seed) };
-  return { title: `${The} lasted ${sec} seconds`, sub: pick([`${by} had the last word. It was a bullet.`, `${who} is survived by everyone else. ${by} fired last.`, `${by} fired last. ${who} says it was lag.`, `Final shot by ${by}. ${who} has no further comment.`], seed) };
+  if (!by) return { title: `${The} got away`, sub: grade(sec, true) + ' ' + pick([`${who} is unbearable now.`, `${who} would like everyone to know how easy that was.`, `All those rifles, and ${who} is going home for dinner.`, `${who} has already started telling the story.`], seed) };
+  return { title: `${The} lasted ${sec} seconds`, sub: grade(sec) + ' ' + pick([`${by} had the last word. It was a bullet.`, `${who} is survived by everyone else. ${by} fired last.`, `${by} fired last. ${who} says it was lag.`, `Final shot by ${by}. ${who} has no further comment.`], seed) };
 }
 
 /**

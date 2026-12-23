@@ -1,4 +1,4 @@
-// Quick Hunt - every name audio.play(name, { at, gain, rate, delay }) understands. Pure data, Node-safe.
+// Hunt and Shoot - every name audio.play(name, { at, gain, rate, delay }) understands. Pure data, Node-safe.
 //
 // Fields (all optional except `g`):
 //   g     file group in assets/audio/manifest.json (a group is downloaded the first time one of its sounds is needed)

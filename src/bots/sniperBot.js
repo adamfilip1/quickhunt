@@ -11,10 +11,12 @@ export const SKILL = { // spot: how fast something is noticed; err: aim error in
 export const BOT_NAMES = ['Grandpa Karel', 'Nearsighted Ned', 'Steady Eddie', 'Auntie Mira', 'Two-Beer Tom', 'Professor Boom', 'Sergeant Oops', 'Quiet Kate', 'Lucky Lubosh', 'Cousin Radek'];
 
 export class SniperBot {
-  constructor({ id, nest, map, skill = 'normal', mods, rnd = Math.random }) { this.id = id; this.map = map; this.K = SKILL[skill] || SKILL.normal; this.mods = mods; this.rnd = rnd; this.setNest(nest); this.yaw = nest.yaw; this.pitch = -0.12; this.bolt = 0.6 + rnd() * 1.5; this.track = null; this.seen = new Map(); this.look = null; this.lookT = 0; this.think = rnd() * 0.25; this.ex = 0; this.ey = 0; this.shots = 0; this.scoped = false; this.shake = 0; this.blind = 0; this.pts = []; }
+  constructor({ id, nest, map, skill = 'normal', mods, rnd = Math.random }) { this.id = id; this.map = map; this.K = SKILL[skill] || SKILL.normal; this.mods = mods; this.rnd = rnd; this.setNest(nest); this.yaw = nest.yaw; this.pitch = -0.12; this.bolt = 0.6 + rnd() * 1.5; this.track = null; this.seen = new Map(); this.look = null; this.lookT = 0; this.think = rnd() * 0.25; this.ex = 0; this.ey = 0; this.shots = 0; this.scoped = false; this.shake = 0; this.blind = 0; this.pts = []; this.age = 0; this.tipped = 0; }
   setNest(n) { this.nest = n; this.eye = n.eye; }
   /** A noise or a rumour: look roughly over there. */
   hint(x, z, spread) { if (this.track && this.track.sure > 0.6) return; const r = spread * Math.sqrt(this.rnd()), a = this.rnd() * 6.283; this.look = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }; this.lookT = 1.6 + this.rnd(); }
+  /** Crows over its head: whoever has a clear view knows where to look. */
+  tip(x, z) { this.hint(x, z, 1.5); this.tipped = 2.2; }
 
   /**
    * @param targets [{id, kind, sp, state, T: simpleTarget (posed), vx, vz}] everything that looks like an animal
@@ -22,7 +24,7 @@ export class SniperBot {
    * @returns a shot or null
    */
   update(dt, targets, clouds = [], now = 0) {
-    const e = this.eye, K = this.K, rnd = this.rnd; this.bolt -= dt; this.think -= dt; this.lookT -= dt; this.shake = Math.max(0, this.shake - dt); this.blind = Math.max(0, this.blind - dt);
+    const e = this.eye, K = this.K, rnd = this.rnd; this.age += dt; this.tipped = Math.max(0, this.tipped - dt); this.bolt -= dt; this.think -= dt; this.lookT -= dt; this.shake = Math.max(0, this.shake - dt); this.blind = Math.max(0, this.blind - dt);
     if (this.think <= 0) { const step = 0.22; this.think = step; for (const t of targets) this.see(t, step, clouds); this.choose(targets); }
     let gy, gp, tr = this.track; const T = tr && targets.find(t => t.id === tr.id);
     if (tr && T && tr.sure > 0.35) { // follow it, with an error that settles while it stays in the scope
@@ -45,7 +47,7 @@ export class SniperBot {
     if (s.act !== ACT.BURROW && s.sink < t.sp.h * 0.9) { t.T.points(this.pts); for (const p of this.pts) if (this.map.losClear(e.x, e.y, e.z, p.x, p.y, p.z, true)) clear += 0.25; for (const c of clouds) { const k = clamp(((c.x - e.x) * dx + (c.z - e.z) * dz) / (dx * dx + dz * dz), 0, 1), qx = e.x + dx * k - c.x, qz = e.z + dz * k - c.z; if (qx * qx + qz * qz < c.r * c.r) clear = 0; } } m.clear = clear;
     if (!clear) { m.sure = Math.max(0, m.sure - dt * 0.55); m.x += m.vx * dt; m.z += m.vz * dt; return; }
     const v = Math.hypot(t.vx, t.vz), size = Math.sqrt(t.sp.len * t.sp.h) / d * 60, hide = Math.max(0, 1 - this.map.grassAt(s.x, s.z) * 0.9 / Math.max(0.2, t.sp.h * (1 - 0.35 * s.cr))), off = Math.abs(wrap(Math.atan2(dx, dz) - this.yaw)), focus = off < 0.08 ? 2.2 : off < 0.35 ? 1.1 : off < 0.9 ? 0.4 : 0.08;
-    const rate = this.K.spot * clear * clamp(size, 0.25, 2.6) * (0.28 + Math.min(1.7, v * 0.26)) * (0.25 + 0.75 * hide) * Math.pow(clamp(s.vis, 0.02, 1), 1.4) * (s.act === ACT.SWING || s.act === ACT.FLY ? 0.75 : 1) * focus * (t.kind === 'prey' ? 1 : 0.85);
+    const rate = this.K.spot * clear * clamp(size, 0.6, 2.6) * (0.28 + Math.min(1.7, v * 0.26)) * (0.25 + 0.75 * hide) * Math.pow(clamp(s.vis, 0.02, 1), 1.4) * (s.act === ACT.SWING || s.act === ACT.FLY ? 0.75 : 1) * focus * (t.kind === 'prey' ? 1 : 0.85) * (1 + Math.min(1.2, this.age / 28)) * (this.tipped > 0 && t.kind === 'prey' ? 3 : 1); // the longer it takes, the better they know where to look
     m.sure = Math.min(1.3, m.sure + rate * dt * 1.6); m.x = b.x; m.y = b.y; m.z = b.z; m.vx = t.vx; m.vz = t.vz; m.last = t.now || 0; }
   choose(targets) { let best = null; for (const t of targets) { const m = this.seen.get(t.id); if (!m || m.wrong) continue; const s = m.sure + (this.track?.id === t.id ? 0.35 : 0); if (m.sure > 0.35 && (!best || s > best.s)) best = { s, t, m }; } if (!best) { this.track = null; return; } const { t, m } = best; if (!this.track || this.track.id !== t.id) { this.track = { id: t.id, time: 0, fireAt: undefined }; this.ex = (this.rnd() - 0.5) * this.K.first * 2; this.ey = (this.rnd() - 0.5) * this.K.first * 1.4; } Object.assign(this.track, { x: m.x, y: m.y, z: m.z, vx: m.vx, vz: m.vz, sure: m.sure, last: m.last, clear: m.clear }); }
   /** That was wildlife or a clone: leave it alone for a while. */

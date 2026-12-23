@@ -1,6 +1,6 @@
 # Credits
 
-Quick Hunt is built from its own code and from work that other people have given away. Thank you.
+Hunt and Shoot is built from its own code and from work that other people have given away. Thank you.
 
 ## Animals and their voices: CC BY-SA 3.0
 
@@ -43,4 +43,4 @@ modelled, painted and animated for this game.
 | trystero 0.27.0 (`lib/trystero.js`) | Dan Motzenbecker | MIT |
 | @noble/secp256k1 3.3.0 (inside `lib/trystero.js`) | Paul Miller | MIT |
 | ws (`server/`, installed by npm) | Einar Otto Stangvik | MIT |
-| Barlow, Barlow Condensed (loaded from Google Fonts) | Jeremy Tribby | SIL OFL 1.1 |
+| Barlow, Barlow Condensed (`assets/fonts`) | Jeremy Tribby | SIL OFL 1.1 |

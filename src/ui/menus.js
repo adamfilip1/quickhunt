@@ -35,7 +35,7 @@ export function title(ctx) {
   const how = howto(() => help(false)), helpB = button('How to play', () => help(true), { plain: true }); show(how.el, false);
   const thanks = on => { flag(el, 'is-how', on); show(cr.el, on); if (on) cr.focus(); else crB.focus(); }, cr = credits(() => thanks(false)), crB = button('Credits', () => thanks(true), { plain: true }); show(cr.el, false);
   const el = h('section.fg-s.fg-title', null,
-    h('h1', { 'aria-label': 'Quick Hunt', onpointerdown: e => { if (art.shoot(e.clientX, e.clientY)) ctx.sfx('shot'); } }, art.el),
+    h('h1', { 'aria-label': 'Hunt and Shoot', onpointerdown: e => { if (art.shoot(e.clientX, e.clientY)) ctx.sfx('shot'); } }, art.el),
     h('p.fg-title__line', null, 'One of you is the animal. The rest of you brought rifles.'), note,
     h('div.fg-title__form', null, h('label.fg-f', null, 'Your name', name), main, solo),
     h('div.fg-title__more', null, codeRow, fresh, helpB, button('Settings', () => ctx.openSettings(), { plain: true }), crB), how.el, cr.el);
@@ -91,7 +91,6 @@ export function lobby(ctx) {
     row('Bots shoot', 'botSkill', choice([['easy', 'badly'], ['normal', 'fine'], ['hard', 'well']], v => put('botSkill', v), 'Bot skill')),
     row('Rifle upgrades', 'augments', toggle(v => put('augments', v), 'Rifle upgrades')),
     row('Gulag for simultaneous hits', 'gulag', toggle(v => put('gulag', v), 'Gulag')),
-    row('Innocent wildlife', 'wildlife', toggle(v => put('wildlife', v), 'Wildlife')),
     row('Animal noises from the microphone', 'voice', toggle(v => put('voice', v), 'Voice')));
 
   // ---- microphone

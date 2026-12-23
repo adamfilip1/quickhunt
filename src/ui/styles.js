@@ -346,6 +346,16 @@ const CSS = `
 .fg-shh span { display: block; margin-top: 12u; font: 600 max(17px, 26u)/1 var(--cond); }
 @keyframes fg-shh { from { opacity: 0; transform: scale(.7) rotate(-4deg); } }
 
+.fg-radar { right: var(--hx); bottom: calc(var(--hy) + 88u); width: 238u; text-align: center; }
+.fg-radar canvas { display: block; width: 238u; height: 238u; }
+.fg-radar p { margin-top: 1u; font-size: var(--t1); color: #a5d39b; }
+.fg-hud > .fg-signs { position: fixed; inset: 0; }
+.fg-sign3 { position: absolute; left: 0; top: 0; translate: -50% calc(-100% - 15u); display: flex; align-items: center; gap: 5u; padding: 2u 8u 3u; font: 600 max(13px, 18u)/1.1 var(--cond); white-space: nowrap; color: #c3cfb8; opacity: .85; will-change: transform; }
+.fg-sign3::after { content: ''; position: absolute; left: 50%; top: 100%; width: max(1.5px, 1.5u); height: 14u; background: currentColor; }
+.fg-sign3 i { display: block; font-size: 1.05em; }
+.fg-sign3.is-sees { color: var(--blaze-hi); opacity: 1; font-size: max(14px, 21u); }
+.fg-sign3.is-aim { background: var(--blaze); color: var(--ink); text-shadow: none; }
+.fg-sign3.is-aim::after { background: var(--blaze); }
 .fg-players { right: var(--hx); top: max(66px, 66u); width: 214u; font-size: var(--t2); }
 .fg-players::before { content: ''; position: absolute; top: -8u; right: calc(var(--hx) * -1); left: -40u; height: calc(var(--rows, 0) * max(19px, 26u) + 16u); background: linear-gradient(270deg, rgb(var(--deep) / .66), rgb(var(--deep) / .4) 65%, transparent); }
 .fg-players li { position: absolute; left: 0; right: 0; top: 0; height: 26u; display: flex; align-items: baseline; gap: 8u; transform: translateY(calc(var(--row) * max(19px, 26u))); transition: transform var(--move), opacity var(--move); }
@@ -466,7 +476,7 @@ const CSS = `
 .fg-cap.is-blocked .fg-cap__lead, .fg-cap.is-blocked .fg-cap__big { color: #c9d6bd; }
 .fg-cap.is-final .fg-cap__lead { padding: 8u 22u 12u; background: var(--blaze); color: var(--ink); font-size: 120u; line-height: .84; text-shadow: none; }
 .fg-cap.is-final .fg-cap__big { color: var(--blaze); }
-.fg.is-cine .fg-bl, .fg.is-cine .fg-bc, .fg.is-cine .fg-br, .fg.is-cine .fg-mid, .fg.is-cine .fg-tc, .fg.is-cine .fg-edge, .fg.is-cine .fg-ask, .fg.is-cine .fg-players, .fg.is-cine .fg-scrim { visibility: hidden; }
+.fg.is-cine .fg-bl, .fg.is-cine .fg-bc, .fg.is-cine .fg-br, .fg.is-cine .fg-mid, .fg.is-cine .fg-tc, .fg.is-cine .fg-edge, .fg.is-cine .fg-ask, .fg.is-cine .fg-players, .fg.is-cine .fg-scrim, .fg.is-cine .fg-radar, .fg.is-cine .fg-signs { visibility: hidden; }
 
 /* ---------------------------------------------------------------- small and narrow windows */
 @media (max-width: 820px) {
@@ -506,11 +516,12 @@ const CSS = `
 /** Turn "24u" into calc(var(--u) * 24). */
 const expand = css => css.replace(/(-?\d*\.?\d+)u\b/g, 'calc(var(--u) * $1)');
 
-const FONTS = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600&display=swap';
+/** The fonts come with the game: nothing is asked from anybody else, and the sign never waits for a stranger. */
+const LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD', EXT = 'U+0100-0130,U+0132-0151,U+0154-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
+const faces = () => [['Barlow Condensed', 'cond', [600, 700, 800]], ['Barlow', 'text', [500, 600]]].flatMap(([name, file, ws]) => ws.flatMap(w => [['', LATIN], ['-ext', EXT]].map(([x, range]) => `@font-face{font-family:'${name}';font-weight:${w};font-display:swap;src:url(${new URL(`../../assets/fonts/${file}-${w}${x}.woff2`, import.meta.url)}) format('woff2');unicode-range:${range}}`))).join('');
 
 /** Put the stylesheet and the fonts into the page, once. Without a network the fallback fonts are used. */
 export function installStyles(doc = document) {
   if (doc.getElementById('fg-style')) return;
-  const st = doc.createElement('style'); st.id = 'fg-style'; st.textContent = expand(CSS); doc.head.append(st);
-  for (const [rel, href, cors] of [['preconnect', 'https://fonts.gstatic.com', true], ['stylesheet', FONTS]]) { const l = doc.createElement('link'); l.rel = rel; l.href = href; if (cors) l.crossOrigin = 'anonymous'; doc.head.append(l); }
+  const st = doc.createElement('style'); st.id = 'fg-style'; st.textContent = faces() + expand(CSS); doc.head.append(st);
 }

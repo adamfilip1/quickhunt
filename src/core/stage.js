@@ -1,4 +1,4 @@
-// Everything alive in the forest as seen on this screen: the hunted animal, its herd, the wildlife, the snipers in their nests, bullets in the air.
+// Everything alive in the forest as seen on this screen: the hunted animal, its copies, the snipers in their nests, bullets in the air.
 import * as THREE from 'three';
 import { ACT } from './config.js';
 import { P, ST } from './match.js';
@@ -19,7 +19,7 @@ export class Stage {
   dropPrey() { if (this.prey) { this.world.removeDynamic(this.prey.root); this.give(this.preyId, this.prey); } this.prey = null; this.preyId = ''; this.hist.length = 0; for (const h of this.herd) { this.world.removeDynamic(h.model.root); this.give(h.id, h.model); } this.herd.length = 0; }
   clear() { this.token++; this.dropPrey(); for (const w of this.wild) if (w.model) { this.world.removeDynamic(w.model.root); this.give(w.id, w.model); } this.wild.length = 0; this.flights.length = 0; this.shots.clear(); for (const t of this.tracers) this.world.scene.remove(t.line); this.tracers.length = 0; for (const h of this.hunters.values()) this.world.removeDynamic(h.root); this.hunters.clear(); }
 
-  /** Move a loosely known animal (wildlife, herd) towards the last row we heard. */
+  /** Move a loosely known animal (a copy, or the ones on the title screen) towards the last row we heard. */
   crowd(list, rows, idOf, dt, time) {
     rows.forEach((r, i) => { const id = idOf(r); let e = list[i]; if (!e || e.id !== id) { if (e?.model) { this.world.removeDynamic(e.model.root); this.give(e.id, e.model); } e = list[i] = { id, state: freshState(), model: null, fresh: true }; this.take(id).then(m => { if (list[i] === e) { e.model = m; m.root.visible = false; this.world.addDynamic(m.root); } else this.give(id, m); }).catch(() => {}); }
       const s = e.state, [x, z, yaw, v, act = 0, hp = 0] = r.at; if (e.fresh || Math.hypot(x - s.x, z - s.z) > 6) { s.x = x; s.z = z; s.yaw = yaw; e.fresh = false; } else { const k = 1 - Math.exp(-dt * 5); s.x += Math.sin(s.yaw) * s.v * dt * 0.6 + (x - s.x) * k; s.z += Math.cos(s.yaw) * s.v * dt * 0.6 + (z - s.z) * k; s.yaw = wrap(s.yaw + wrap(yaw - s.yaw) * (1 - Math.exp(-dt * 7))); } s.v += (v - s.v) * (1 - Math.exp(-dt * 6)); s.y = this.map.heightAt(s.x, s.z); s.act = act === ACT.SWIM ? ACT.MOVE : act; s.at += dt; s.hp += (hp - s.hp) * Math.min(1, dt * 3); const L = Math.min(1, SPECIES.find(q => q.id === id).len * 0.35), fx = Math.sin(s.yaw) * L, fz = Math.cos(s.yaw) * L; s.pitch = Math.atan2(this.map.heightAt(s.x + fx, s.z + fz) - this.map.heightAt(s.x - fx, s.z - fz), 2 * L) * 0.85; s.ph += s.v * dt / (e.model?.strideAt?.(s.v) || 1.5); if (e.model) { e.model.applyState(s, time); e.model.root.visible = true; this.detail(e.model); } });
@@ -31,7 +31,7 @@ export class Stage {
   update(session, dt, time) {
     const now = session.now(), m = session.m, s = session.preyState(); this.state = null;
     if (this.prey) { if (s) { const q = { ...s, now: performance.now() }; this.hist.push(q); while (this.hist.length > 2 && q.now - this.hist[0].now > KEEP) this.hist.shift(); this.state = q; this.applyPrey(q, time); } else this.prey.root.visible = false; }
-    if (m) { this.crowd(this.wild, session.wildlife.map(w => ({ sp: w[0], at: [w[1], w[2], w[3], w[4], w[5], w[6]] })), r => SPECIES[r.sp]?.id || 'deer', dt, time); if (this.preyId) this.crowd(this.herd, session.clones.map(c => ({ at: c })), () => this.preyId, dt, time); }
+    if (m) { if (this.preyId) this.crowd(this.herd, session.clones.map(c => ({ at: c })), () => this.preyId, dt, time); }
     const B = this.benders; B.length = 0; if (this.state && this.prey) B.push({ x: this.state.x, z: this.state.z, r: this.prey.radius * 1.1, strength: this.state.act === ACT.SWING || this.state.act === ACT.FLY ? 0 : 1 }); for (const l of [this.herd, this.wild]) for (const e of l) if (e.model && B.length < 8) B.push({ x: e.state.x, z: e.state.z, r: e.model.radius, strength: 1 }); this.world.setBenders(B); this.fly(dt);
   }
   applyPrey(q, time) { const M = this.prey; M.applyState(q, time); M.setFade?.(q.vis); M.root.visible = !(q.act === ACT.BURROW && q.sink > 0.6 * M.height); this.detail(M); }
@@ -40,7 +40,7 @@ export class Stage {
 
   target(id, kind, model, state) { return { id, kind, bounds: { x: state.x, y: state.y - (state.sink || 0) + (state.act === ACT.SWING ? -model.height * 0.5 : model.height * 0.5), z: state.z, r: model.radius + 0.25 }, hitTest: (...a) => model.hitTest(...a), closest: (...a) => model.closest(...a) }; }
   /** What bullets can hit right now. */
-  targets() { const t = []; if (this.prey && this.state && this.state.act !== ACT.BURROW) t.push(this.target('prey', 'prey', this.prey, this.state)); this.herd.forEach((e, i) => { if (e.model) t.push(this.target('c' + i, 'decoy', e.model, e.state)); }); this.wild.forEach((e, i) => { if (e.model) t.push(this.target('w' + i, 'decoy', e.model, e.state)); }); return t; }
+  targets() { const t = []; if (this.prey && this.state && this.state.act !== ACT.BURROW) t.push(this.target('prey', 'prey', this.prey, this.state)); this.herd.forEach((e, i) => { if (e.model) t.push(this.target('c' + i, 'decoy', e.model, e.state)); }); return t; }
 
   /** The people in the other nests. */
   crew(session, dt, hideId) {

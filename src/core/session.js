@@ -53,7 +53,7 @@ export class Session {
     const net = this.net, h = this.host; h.sync([...net.peers.values()].filter(p => p.online !== false || p.me).map(p => ({ id: p.id, name: p.state.name || 'Hunter', look: p.state.look | 0, online: p.me || (p.online !== false) }))); h.tick();
     const st = this.preyState(0); this.live = st; const sp = h.m.sp >= 0 ? SPECIES[h.m.sp] : null; const remote = st && sp && !this.sim.prey ? { sp, state: st, vx: Math.sin(st.yaw) * st.v, vz: Math.cos(st.yaw) * st.v, clones: (net.peers.get(this.preyOwner)?.state.c || []).map(c => ({ ...freshState(), x: c[0], z: c[1], y: this.map.heightAt(c[0], c[1]), yaw: c[2], v: c[3] })) } : null; this.sim.update(dt, remote);
     if (h.dirty && now - this.mAt > 60) { h.dirty = false; this.mAt = now; net.set({ m: h.m, t: Math.round(now) }); } else if (now - this.tAt > 300) { this.tAt = now; net.set({ t: Math.round(now) }); }
-    const ph = h.m.ph; if (now - this.wAt > 125) { this.wAt = now; if (ph === PHASE.HIDE || ph === PHASE.HUNT || ph === PHASE.SHOWDOWN) net.set(this.sim.publish()); else if (net.peers.get(this.id).state.w) net.set({ w: null, b: null }); }
+    const ph = h.m.ph; if (now - this.wAt > 125) { this.wAt = now; if (ph === PHASE.HIDE || ph === PHASE.HUNT || ph === PHASE.SHOWDOWN) net.set(this.sim.publish()); else if (net.peers.get(this.id).state.b) net.set({ b: null }); }
     if (this.sim.prey) this.publishPrey(this.sim.prey.c, now);
   }
   /** The owner of the animal tells the others where it is. */
@@ -64,7 +64,6 @@ export class Session {
   preyState(lag = LAG * 1000) { if (this.mine) return this.mine.state; if (this.sim?.prey) return this.sim.prey.c.state; if (!this.buf.at(this.now() - lag, this.out)) return null; return POSE.object(this.out, this.prey) || this.prey; }
   /** Rows [x,z,yaw,v] of the herd, or []. */
   get clones() { const o = this.preyOwner; if (!o) return []; if (this.mine) return this.mine.clones.map(k => [k.state.x, k.state.z, k.state.yaw, k.state.v]); return this.net.peers.get(o)?.state.c || []; }
-  get wildlife() { return this.hostPeer?.state.w || []; }
   /** Where every sniper points: Map id -> [yaw,pitch,scoped] */
   aims(out = new Map()) { out.clear(); const m = this.m; if (!m) return out; const b = this.hostPeer?.state.b || {}; for (const r of m.P) { const a = r[P.BOT] ? b[r[P.ID]] : this.net.peers.get(r[P.ID])?.state.q; if (a && r[P.NEST] >= 0) out.set(r[P.ID], a); } return out; }
   leave() { for (const f of this.offs) f(); this.ring.dispose(); this.net.leave(); }

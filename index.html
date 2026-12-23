@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Quick Hunt</title>
-<meta name="claude:search" content="Quick Hunt is a multiplayer 3D party game in the browser. One player is a random animal hiding in a realistic forest, everyone else is a sniper in a nest around it. Slow motion bullet cam, animal abilities, sniper augments, live microphone noises and 1v1 gulag duels. Hunting, hide and seek, prop hunt style.">
+<title>Hunt and Shoot</title>
+<meta name="claude:search" content="Hunt and Shoot is a multiplayer 3D party game in the browser. One player is a random animal hiding in a realistic forest, everyone else is a sniper in a nest around it. Slow motion bullet cam, animal abilities, sniper augments, live microphone noises and 1v1 gulag duels. Hunting, hide and seek, prop hunt style.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="description" content="One of you is the animal. The rest of you brought rifles. A quick 3D party game in the browser, nothing to install.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Quick Hunt">
-<meta property="og:title" content="Quick Hunt">
+<meta property="og:site_name" content="Hunt and Shoot">
+<meta property="og:title" content="Hunt and Shoot">
 <meta property="og:description" content="One of you is the animal. The rest of you brought rifles. Open the link and play.">
-<meta property="og:url" content="https://adamfilip1.github.io/quickhunt/">
-<meta property="og:image" content="https://adamfilip1.github.io/quickhunt/og.jpg">
+<meta property="og:url" content="https://huntandshoot.eu/">
+<meta property="og:image" content="https://huntandshoot.eu/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -87,6 +87,7 @@ html, body { height: 100%; margin: 0; background: #0d140f; overflow: hidden; }
 <link rel="modulepreload" href="src/ui/icons.js">
 <link rel="modulepreload" href="src/ui/menus.js">
 <link rel="modulepreload" href="src/ui/parts.js">
+<link rel="modulepreload" href="src/ui/radar.js">
 <link rel="modulepreload" href="src/ui/rounds.js">
 <link rel="modulepreload" href="src/ui/settings.js">
 <link rel="modulepreload" href="src/ui/styles.js">
@@ -110,7 +111,11 @@ html, body { height: 100%; margin: 0; background: #0d140f; overflow: hidden; }
 <body>
 <canvas id="view" tabindex="0" aria-label="The forest"></canvas>
 <div id="ui"></div>
-<noscript>Quick Hunt needs JavaScript.</noscript>
+<noscript>Hunt and Shoot needs JavaScript.</noscript>
+<script>
+// Rooms and the microphone need https. Somebody typed the address without it? Move over as soon as https answers.
+if (location.protocol === 'http:' && !isSecureContext) fetch('https://' + location.host + '/icon.svg', { mode: 'no-cors' }).then(() => location.replace('https:' + location.href.slice(5)), () => {});
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

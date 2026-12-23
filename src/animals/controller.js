@@ -1,6 +1,6 @@
-// How an animal moves and what its ability does. Used by the hunted player, the prey bot, herd clones and grazing wildlife.
+// How an animal moves and what its ability does. Used by the hunted player, the prey bot, herd clones and the animals behind the menu.
 // Pure logic (no three.js, no DOM), Node-safe. Owns `state` (SPEC 4.5); everyone else only draws it.
-import { ACT } from '../core/config.js';
+import { ACT, AGILE } from '../core/config.js';
 import { hpFor, PART } from './species.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
@@ -15,8 +15,8 @@ export class AnimalController {
   /** @param species entry of species.js  @param map from map.js  @param opts {snipers, rnd} */
   constructor(species, map, { snipers = 3, rnd = Math.random } = {}) {
     this.sp = species; this.map = map; this.rnd = rnd; this.state = freshState(); this.vx = 0; this.vz = 0; this.vy = 0; this.speed = 0;
-    this.hpMax = hpFor(species, snipers); this.hp = this.hpMax; this.stamina = 1; this.cd = 0; this.armor = 0; this.dead = false; this.lastStand = 0; this.usedLastStand = false;
-    this.verb = null; this.vt = 0; this.jump = null; this.tree = null; this.phi = 0; this.air = 1; this.clones = []; this.events = []; this.radius = Math.min(1.25, Math.max(0.2, species.w * 0.55)); this.wobble = 0; this.base = species.id === 'shark' ? 0.88 : 0; this.state.sink = this.base;
+    this.hpMax = hpFor(species, snipers); this.hp = this.hpMax; this.stamina = 1; this.cd = 0; this.dodgeCd = 0; this.sat = 0; this.at0 = null; this.clock = 0; this.armor = 0; this.dead = false; this.lastStand = 0; this.usedLastStand = false;
+    this.verb = null; this.vt = 0; this.jump = null; this.tree = null; this.phi = 0; this.air = 1; this.clones = []; this.events = []; this.radius = Math.min(1.25, Math.max(0.2, species.w * 0.55)); this.wobble = 0; this.base = species.id === 'shark' ? 0.72 : 0; this.state.sink = this.base;
     this.strideAt = v => species.len * (v < 2.6 ? 0.85 : 1.7);
   }
   spawn(x, z, yaw = 0) { const c = this.map.collide(x, z, this.radius); const s = this.state; s.x = c.x; s.z = c.z; s.y = this.floor(c.x, c.z); s.yaw = yaw; return this; }
@@ -24,6 +24,8 @@ export class AnimalController {
   /** Water depth under the animal, 0 when dry. */
   depth(x, z) { const p = this.map.pond; if (!p) return 0; const h = this.map.heightAt(x, z); return this.map.inPond(x, z) ? Math.max(0, p.level - h) : 0; }
   get busy() { return this.verb !== null; }
+  /** 0 fresh .. 1 worn out. clock = seconds of the hunt, told by whoever owns the animal. */
+  get worn() { const T = AGILE.tired; return clamp((this.clock - T.from) / (T.to - T.from), 0, 1); }
   get invulnerable() { const a = this.state.act; return a === ACT.SHELL || a === ACT.BURROW || this.dead; }
   get abilityReady() { return !this.dead && this.cd <= 0 && !this.busy && this.sp.ability.verb !== 'stubborn'; }
   emit(type, data = {}) { this.events.push({ type, x: this.state.x, y: this.state.y, z: this.state.z, ...data }); }
@@ -42,6 +44,12 @@ export class AnimalController {
   end() { const v = this.verb; if (!v) return; this.verb = null; this.cd = this.sp.ability.cd; if (v === 'burrow') { const c = this.map.collide(this.state.x, this.state.z, this.radius); this.state.x = c.x; this.state.z = c.z; this.emit('emerge'); } if (v === 'herd') this.clones.length = 0; if (v === 'armor') this.armor = 0; if (v === 'dash') this.armor = 0; if (this.state.act !== ACT.DEAD) this.setAct(ACT.MOVE); }
   letGo() { const s = this.state; if (this.tree) { const t = this.tree; this.tree = null; s.hang = -1; const d = Math.sqrt((s.x - t.x) ** 2 + (s.z - t.z) ** 2) || 1; if (d < t.r + this.radius) { s.x = t.x + (s.x - t.x) / d * (t.r + this.radius + 0.05); s.z = t.z + (s.z - t.z) / d * (t.r + this.radius + 0.05); } if (this.state.act === ACT.SWING) s.y -= this.sp.h * 0.8; } this.verb = null; this.cd = Math.max(this.cd, this.sp.ability.cd); this.vy = 0; this.jump = { free: true }; this.setAct(ACT.AIR); }
   leap(dx, dz, dist, up, dur) { const s = this.state; let ex = s.x + dx * dist, ez = s.z + dz * dist; const l = Math.sqrt(ex * ex + ez * ez); if (l > this.map.playR - 1) { ex *= (this.map.playR - 1) / l; ez *= (this.map.playR - 1) / l; } this.jump = { x0: s.x, z0: s.z, y0: s.y, x1: ex, z1: ez, y1: this.floor(ex, ez), up, dur, t: 0 }; this.setAct(ACT.AIR); this.emit('jump'); }
+
+  /** A hop in any direction, the body keeps facing where it was. The one move every animal has. */
+  dodge(dir) {
+    const K = AGILE.dodge, s = this.state; if (this.dodgeCd > 0 || this.jump || this.tree || this.stamina < K.cost) return false; this.dodgeCd = K.cd * (1 + (AGILE.tired.dodge - 1) * this.worn); this.stamina -= K.cost;
+    const along = dir.x * Math.sin(s.yaw) + dir.z * Math.cos(s.yaw), far = (K.dist[this.sp.size] || 3) + Math.max(0, along) * this.speed * K.dur * 0.9; this.leap(dir.x, dir.z, far, 0.32 + Math.min(0.35, this.sp.h * 0.16), K.dur); this.jump.dodge = true; this.emit('dodge'); return true;
+  }
 
   /** Start the ability. dir = wanted direction (unit) or null. */
   use(dir) {
@@ -72,8 +80,9 @@ export class AnimalController {
 
   /** input: {mx,mz world direction 0..1, sprint, crouch, jump, ability (pressed this frame), lookYaw, lookPitch} */
   update(dt, input, now = 0) {
-    const s = this.state, sp = this.sp, map = this.map, A = sp.ability; dt = Math.min(dt, 0.05); s.t = now; s.at += dt; if (this.cd > 0 && !this.verb) this.cd = Math.max(0, this.cd - dt);
+    const s = this.state, sp = this.sp, map = this.map, A = sp.ability; dt = Math.min(dt, 0.05); s.t = now; s.at += dt; this.dodgeCd = Math.max(0, this.dodgeCd - dt); if (this.cd > 0 && !this.verb) this.cd = Math.max(0, this.cd - dt);
     if (this.dead) { this.fall(dt); return s; }
+    if (!this.isClone) { const K = AGILE.crows, o = this.at0; if (this.clock > K.late) { if ((this.sat += dt) > K.every[0] + (K.every[1] - K.every[0]) * this.worn) { this.sat = 0; this.emit('crows'); } } else if (!o || (s.x - o.x) ** 2 + (s.z - o.z) ** 2 > K.within ** 2) { this.at0 = { x: s.x, z: s.z }; this.sat = 0; } else if ((this.sat += dt) > K.after) { this.sat = K.after - K.again; this.emit('crows'); } }
     if (this.lastStand > 0) { this.lastStand -= dt; if (this.lastStand <= 0) { this.die(); return s; } }
     let mx = input.mx || 0, mz = input.mz || 0; let m = Math.sqrt(mx * mx + mz * mz); if (m > 1) { mx /= m; mz /= m; m = 1; } const dir = m > 0.1 ? { x: mx / m, z: mz / m } : null;
     if (input.ability) this.use(dir);
@@ -88,9 +97,9 @@ export class AnimalController {
     if (s.act === ACT.FLY) { this.flying(dt, dir, A); this.after(dt, input); return s; }
 
     // --- on the ground (or in it) ------------------------------------------------------------------------------------
-    const wet = this.depth(s.x, s.z), deep = wet > Math.min(0.75, sp.h * 0.45); let top = sp.speed[1], turn = sp.turn, accel = sp.size === 'huge' ? 5 : sp.size === 'large' ? 9 : 14; const crouch = !!input.crouch && !['ball', 'slide'].includes(this.verb);
+    const wet = this.depth(s.x, s.z), deep = wet > Math.min(0.75, sp.h * 0.45); const W = AGILE.tired, worn = this.worn, breath = 1 - (1 - W.breath) * worn; let top = sp.speed[1], turn = sp.turn * AGILE.turn, accel = (sp.size === 'huge' ? 5 : sp.size === 'large' ? 9 : 14) * AGILE.accel; const crouch = !!input.crouch && !['ball', 'slide'].includes(this.verb);
     let sprint = !!input.sprint && dir && this.stamina > 0.02 && !crouch && !this.tired; if (crouch) top = sp.speed[0]; else if (sprint) top = sp.speed[2];
-    if (this.verb === 'dash') { top = sp.speed[2] * A.mul; sprint = false; if (A.wild) { this.wobble += (this.rnd() - 0.5) * 60 * dt; this.wobble *= Math.exp(-3 * dt); } turn *= A.wild ? 1.2 : 0.55; }
+    top *= 1 - (1 - W.speed) * worn; if (this.verb === 'dash') { top = sp.speed[2] * A.mul; sprint = false; if (A.wild) { this.wobble += (this.rnd() - 0.5) * 60 * dt; this.wobble *= Math.exp(-3 * dt); } turn *= A.wild ? 1.2 : 0.55; }
     if (this.verb === 'burrow') { top = sp.speed[1] * 1.15; s.sink = ease(s.sink, sp.h + 0.25, 9, dt); sprint = false; }
     if (this.verb === 'ball') { top = sp.speed[1] * A.mul; turn *= 0.45; }
     if (this.verb === 'slide') { turn *= 0.3; }
@@ -99,13 +108,14 @@ export class AnimalController {
     // facing and speed: animals run where they look, they do not strafe
     let want = 0; if (dir) { const d = wrap(Math.atan2(dir.x, dir.z) + this.wobble * (this.verb === 'dash' ? 1 : 0) - s.yaw), slow = 1 / (0.55 + Math.abs(this.speed) / 9); const step = turn * slow * dt; s.yaw = wrap(s.yaw + clamp(d, -step, step)); s.lean = ease(s.lean || 0, clamp(d, -1, 1) * Math.min(1, this.speed / 8), 6, dt); want = top * m * clamp(0.25 + 0.75 * Math.cos(clamp(d, -1.5, 1.5)), 0.2, 1); } else s.lean = ease(s.lean || 0, 0, 6, dt); if (this.verb === 'dash' && !dir) want = top; if (this.verb === 'ball' && !dir) want = Math.max(0, this.speed - 3 * dt);
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), ahead = 0.5 + sp.len * 0.25, grade = (map.heightAt(s.x + fx * ahead, s.z + fz * ahead) - map.heightAt(s.x - fx * ahead, s.z - fz * ahead)) / (2 * ahead); if (want > 0) want *= clamp(1 - grade * 0.75, 0.5, 1.2);
-    if (this.verb === 'slide') this.speed = Math.max(0, this.speed - (2.6 + grade * 14) * dt); else { const rate = want > this.speed ? accel : accel * 1.7; this.speed += clamp(want - this.speed, -rate * dt, rate * dt); }
+    if (this.verb === 'slide') this.speed = Math.max(0, this.speed - (2.6 + grade * 14) * dt); else { const rate = want > this.speed ? accel : accel * AGILE.brake; this.speed += clamp(want - this.speed, -rate * dt, rate * dt); }
     let nx = s.x + fx * this.speed * dt, nz = s.z + fz * this.speed * dt;
     if (this.verb === 'roll') { const k = A.dist / A.dur, rx = -Math.cos(s.yaw) * this.rollDir, rz = Math.sin(s.yaw) * this.rollDir; nx += rx * k * dt; nz += rz * k * dt; s.roll = this.rollDir * TAU * Math.min(1, this.vt / A.dur); }
     // hop over low things without being asked
     const canHop = sp.jump >= 0.5 && this.speed > 2 && !this.verb?.match(/burrow|ball|slide|roll/); let c = map.collide(nx, nz, this.radius, this.verb === 'burrow' ? 1e9 : -1e9);
     if (c.hit && canHop) { const over = map.collide(nx, nz, this.radius, s.y + sp.jump * 0.9, 0.05); if (!over.hit) { this.leap(fx, fz, Math.max(2.2, this.speed * 0.5), Math.max(0.75, sp.jump * 0.75), 0.5); this.after(dt, input); return s; } }
-    if (input.jump && sp.jump > 0.25 && !this.verb?.match(/burrow|ball|slide|roll|shell|playdead|zen/) && !deep) { this.leap(fx, fz, Math.max(0.2, this.speed * 0.62), sp.jump, 0.42 + sp.jump * 0.14); this.after(dt, input); return s; }
+    if (input.jump && dir && !this.verb?.match(/burrow|ball|slide|roll|shell|playdead|zen/) && !deep) { if (this.dodge(dir)) { this.after(dt, input); return s; } }
+    else if (input.jump && sp.jump > 0.25 && !this.verb?.match(/burrow|ball|slide|roll|shell|playdead|zen/) && !deep) { this.leap(fx, fz, Math.max(0.2, this.speed * 0.62), sp.jump, 0.42 + sp.jump * 0.14); this.after(dt, input); return s; }
     if (c.hit) { const k = Math.sqrt((c.x - s.x) ** 2 + (c.z - s.z) ** 2) / Math.max(1e-4, dt); this.speed = Math.min(this.speed, Math.max(k, 0.4)); if (this.verb === 'ball') this.bounce = 1; } s.x = c.x; s.z = c.z;
     // height, tilt
     const g = this.floor(s.x, s.z), hl = Math.min(1.6, sp.len * 0.36), hw = Math.min(0.8, sp.w * 0.5), hf = map.heightAt(s.x + fx * hl, s.z + fz * hl), hb = map.heightAt(s.x - fx * hl, s.z - fz * hl), hr = map.heightAt(s.x - fz * hw, s.z + fx * hw), hlft = map.heightAt(s.x + fz * hw, s.z - fx * hw);
@@ -116,7 +126,7 @@ export class AnimalController {
     // diving: crouch in the pond
     if (sp.water === 'dive' && deep && crouch && this.air > 0 && !this.gasp) { s.sink = ease(s.sink, sp.h * 0.75 + 0.2, 5, dt); this.air = Math.max(0, this.air - dt / 5); if (!this.air) this.gasp = true; } else { if (this.verb !== 'burrow') s.sink = ease(s.sink, deep ? 0 : this.base, 6, dt); this.air = Math.min(1, this.air + dt / 6); if (this.air > 0.5) this.gasp = false; }
     // stamina
-    if (sprint && this.speed > sp.speed[1] * 1.05) { this.stamina = Math.max(0, this.stamina - dt / sp.stamina); if (this.stamina <= 0) this.tired = true; } else { this.stamina = Math.min(1, this.stamina + dt / 6.5); if (this.stamina > 0.3) this.tired = false; }
+    if (sprint && this.speed > sp.speed[1] * 1.05) { this.stamina = Math.max(0, this.stamina - dt / (sp.stamina * AGILE.stamina)); if (this.stamina <= 0) this.tired = true; } else { this.stamina = Math.min(breath, this.stamina + dt / (AGILE.rest * (1 + (W.rest - 1) * worn))); if (this.stamina > 0.3 * breath) this.tired = false; }
     s.cr = ease(s.cr, crouch ? 1 : 0, 8, dt); s.v = this.speed; s.ph += s.act === ACT.BALL ? this.speed * dt / (Math.PI * Math.max(0.2, sp.h)) : this.speed * dt / Math.max(0.12, this.strideAt(this.speed)); this.after(dt, input); return s;
   }
 
@@ -131,7 +141,7 @@ export class AnimalController {
     const s = this.state, J = this.jump, sp = this.sp; if (J.free) { this.fall(dt); if (s.y <= this.floor(s.x, s.z) + 0.01) { this.jump = null; this.emit('land'); this.setAct(ACT.MOVE); } return; }
     J.t += dt; const u = Math.min(1, J.t / J.dur), px = s.x, pz = s.z; let nx = lerp(J.x0, J.x1, u), nz = lerp(J.z0, J.z1, u); const y = lerp(J.y0, J.y1, u) + J.up * 4 * u * (1 - u); if (J.tree) { s.x = nx; s.z = nz; s.y = y; } else { const c = this.map.collide(nx, nz, this.radius, y, 0.15); if (c.hit && !J.blocked) { J.blocked = true; const back = u; J.x1 = c.x + (c.x - nx); J.z1 = c.z + (c.z - nz); J.x0 = c.x - (J.x1 - c.x) * back / Math.max(0.05, 1 - back); J.z0 = c.z - (J.z1 - c.z) * back / Math.max(0.05, 1 - back); J.y1 = this.floor(J.x1, J.z1); nx = c.x; nz = c.z; } s.x = c.x; s.z = c.z; s.y = Math.max(y, this.floor(s.x, s.z)); }
     const v = Math.sqrt((s.x - px) ** 2 + (s.z - pz) ** 2) / Math.max(dt, 1e-4); s.v = v; s.pitch = ease(s.pitch, clamp(J.up * (1 - 2 * u) / Math.max(1.2, v * J.dur * 0.5), -0.7, 0.7), 14, dt); if (this.base) s.sink = this.base * (1 - Math.min(1, 6 * u * (1 - u) * 1.2));
-    if (u >= 1) { this.jump = null; if (J.tree) { this.tree = J.tree; s.hang = J.tree.id; this.setAct(ACT.SWING); this.swingV = v * 0.6; this.verb = this.sp.ability.verb; } else { this.speed = Math.min(v, sp.speed[2]); this.setAct(ACT.MOVE); this.emit('land'); s.sink = this.base; if (this.verb === 'leap' || this.verb === 'breach') this.end(); } }
+    if (u >= 1) { this.jump = null; if (J.tree) { this.tree = J.tree; s.hang = J.tree.id; this.setAct(ACT.SWING); this.swingV = v * 0.6; this.verb = this.sp.ability.verb; } else { this.speed = J.dodge ? Math.min(v, sp.speed[1] * 1.1) : Math.min(v, sp.speed[2]); this.setAct(ACT.MOVE); this.emit('land'); s.sink = this.base; if (this.verb === 'leap' || this.verb === 'breach') this.end(); } }
   }
   fall(dt) { const s = this.state, g = this.floor(s.x, s.z); if (s.y > g + 0.005) { this.vy -= 13 * dt; s.y = Math.max(g, s.y + this.vy * dt); if (s.y <= g + 0.005) this.vy = 0; } else { s.y = g; this.vy = 0; } }
   flying(dt, dir, A) {

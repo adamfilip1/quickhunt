@@ -12,8 +12,8 @@ function hole(x, y, r, seed, ragged = 0.16) {
   return d + 'z';
 }
 
-const W = 536, H = 408;                                                              // the sign, in its own units
-const words = () => [['QUICK', 175], ['HUNT', 397]].map(([w, y]) => { const t = s('text', { x: -6, y, 'font-size': 250 }); t.textContent = w; return t; });
+const W = 592, H = 408;                                                              // the sign, in its own units
+const words = () => [['HUNT', { x: -6, y: 175, 'font-size': 250 }], ['AND', { transform: 'translate(581 177) rotate(-90)', 'font-size': 117 }], ['SHOOT', { x: -6, y: 397, 'font-size': 250 }]].map(([w, at]) => { const t = s('text', at); t.textContent = w; return t; });
 
 /** The same sign before anybody painted it. fill(0..1) paints it from the left: the loading bar. */
 export function blankSign() {

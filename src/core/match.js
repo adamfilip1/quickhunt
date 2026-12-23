@@ -11,7 +11,7 @@ export const P = { ID: 0, NAME: 1, LOOK: 2, BOT: 3, PTS: 4, ST: 5, NEST: 6, AUG:
 export const ST = { HUNT: 0, GULAG: 1, BENCH: 2, AWAY: 3, PREY: 4 };
 /** Columns of a duel row in m.D */
 export const D = { ID: 0, A: 1, B: 2, GAP: 3, SEED: 4, T0: 5, OVER: 6, WINNER: 7, POT: 8 };
-export const AWARDS = [['Marksman', 'most hits'], ['Zoologist', 'shot the most innocent animals'], ['Mailman', 'longest hit'], ['Atmospheric', 'most bullets sent into nature'], ['Loudest animal', 'could not shut up'], ['Gulag resident', 'most duels'], ['Last one standing', 'survived longest'], ['Head doctor', 'most head shots'], ['Pacifist', 'fired the fewest shots']];
+export const AWARDS = [['Marksman', 'most hits'], ['Copy editor', 'shot the most copies'], ['Mailman', 'longest hit'], ['Atmospheric', 'most bullets sent into nature'], ['Loudest animal', 'could not shut up'], ['Gulag resident', 'most duels'], ['Last one standing', 'survived longest'], ['Head doctor', 'most head shots'], ['Pacifist', 'fired the fewest shots']];
 export const FINAL_CAM = 4200, DISPUTE_LAG = 1700;
 
 export class MatchHost {
@@ -94,7 +94,7 @@ export class MatchHost {
 
   settle(key) {
     const c = this.claims.get(key), k = this.acks.get(key), m = this.m; if (!c || !k || c.done) return; c.done = true; if (!k.ok) return; const r = this.row(c.by); if (!r) return; const sp = SPECIES[m.sp], x = merge(r[P.AUG]), st = this.stat(c.by); st.hits++; if (c.part === 'head') st.heads++; st.far = Math.max(st.far, c.dist); this.roundHits[c.by] = (this.roundHits[c.by] || 0) + 1;
-    let pts = sp.bounty * PART[c.part].pts * (c.part === 'head' ? x.head : 1) * x.points * (c.gold ? 5 : 1) * (c.rico ? 2 : 1); if (c.dist >= SCORE.longShotM) pts += SCORE.longShot * x.long; if (k.dead) pts += SCORE.finalHit; pts = Math.round(pts); this.add(c.by, pts); const g = { by: c.by, shot: c.shot, t: c.t, pts, part: c.part, dist: c.dist };
+    let pts = sp.bounty * PART[c.part].pts * (c.part === 'head' ? x.head : 1) * (this.good.length ? 1 : x.first) * x.points * (c.gold ? 5 : 1) * (c.rico ? 2 : 1); if (c.dist >= SCORE.longShotM) pts += SCORE.longShot * x.long; if (k.dead) pts += SCORE.finalHit; pts = Math.round(pts); this.add(c.by, pts); const g = { by: c.by, shot: c.shot, t: c.t, pts, part: c.part, dist: c.dist };
     if (k.dead && !this.killAt) { this.killAt = this.now(); m.K = [c.by, c.shot, c.part, Math.round(c.dist)]; this.dirty = true; }
     const other = m.o.gulag && [...this.good].reverse().find(h => h.by !== c.by && !h.used && Math.abs(h.t - c.t) <= DISPUTE_WINDOW * 1000 && this.row(h.by)?.[P.ST] === ST.HUNT); this.good.push(g); if (other && r[P.ST] === ST.HUNT) this.dispute(other, g);
   }
