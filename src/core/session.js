@@ -36,7 +36,7 @@ export class Session {
   /** Every frame. */
   tick(dt) {
     const net = this.net, now = this.now();
-    if (this.isHost && !this.host) { const old = this.lastM; this.host = new MatchHost({ now: () => this.now(), map: this.map, id: this.id, m: old ? JSON.parse(JSON.stringify(old)) : null, settings: this.settings }); this.sim = new HostSim({ map: this.map, host: this.host, emit: (from, type, ...d) => this.sendAs(from, type, ...d) }); this.on.host?.(); }
+    if (this.isHost && !this.host) { const old = this.lastM; this.host = new MatchHost({ now: () => this.now(), map: this.map, id: this.id, m: old ? JSON.parse(JSON.stringify(old)) : null, settings: this.settings }); this.sim = new HostSim({ map: this.map, host: this.host, emit: (from, type, ...d) => this.sendAs(from, type, ...d) }); const buf = new Map(); this.sim.aims = id => this.aims(buf).get(id); this.on.host?.(); }
     else if (!this.isHost && this.host) { this.lastM = this.host.m; /* should the job come back to me, the match goes on from here */ this.host = null; this.sim = null; net.set({ m: null, b: null, w: null, t: null }); }
     if (!this.host && this.hostPeer?.state.m?.P) this.lastM = this.hostPeer.state.m;
     for (const p of net.peers.values()) for (const e of this.ring.drain(p)) { const from = typeof e[2] === 'string' ? e[2] : 0; if (from && p.id !== net.hostId && p.id !== this.id) continue; this.handle(from || p.id, e[1], e.slice(3)); }
@@ -46,7 +46,7 @@ export class Session {
   }
   handle(from, type, data) {
     if (this.host) this.host.event(from, type, data); const m = this.m;
-    if (this.sim && m) { if (type === 'hit' && this.sim.prey) this.sim.claim(from, data[0], data[2]); if (type === 'land') this.sim.noise(data[0], data[1]); if (type === 'talk' && !this.isBot(from) && this.live) this.sim.heard(this.live.x, this.live.z, data[0]); if (type === 'abil' && !this.isBot(from)) this.sim.ability(data[0], data[1], data[2], { r: data[3], seconds: data[4] }); }
+    if (this.sim && m) { if (type === 'hit' && this.sim.prey) this.sim.claim(from, data[0], data[2], data[6], data[7]); if (type === 'gear') this.sim.gear(from, ...data); if (type === 'land') this.sim.noise(data[0], data[1]); if (type === 'talk' && !this.isBot(from) && this.live) this.sim.heard(this.live.x, this.live.z, data[0]); if (type === 'abil' && !this.isBot(from)) this.sim.ability(data[0], data[1], data[2], { r: data[3], seconds: data[4], target: data[5] }); }
     this.on.event?.(from, type, data);
   }
   runHost(dt, now) {

@@ -10,6 +10,8 @@ export class PreyBot {
   pick(near) { const s = this.c.state, h = this.c.sp.h, m = this.map; let best = null; const tries = near ? 14 : 34; for (let i = 0; i < tries; i++) { const a = this.rnd() * 6.283, d = (near ? 6 : 9) + this.rnd() * (near ? 14 : 34); let x = s.x + Math.sin(a) * d, z = s.z + Math.cos(a) * d; const r = Math.hypot(x, z); if (r > m.playR - 3) { x *= (m.playR - 4) / r; z *= (m.playR - 4) / r; } if (m.collide(x, z, this.c.radius + 0.1).hit || (m.inPond(x, z) && this.c.sp.water === 'slow')) continue; const e = this.exposure(x, z, h), g = Math.min(1, m.grassAt(x, z) / Math.max(0.3, h)), w = this.c.sp.water === 'dive' && m.inPond(x, z) ? 1.2 : 0; const score = -e * 1.0 * this.q + g * 1.1 + w - d * 0.012 + this.rnd() * (1.3 - this.q); if (!best || score > best.score) best = { x, z, score, e }; } return best; }
   /** A bullet landed at distance d, or somebody aims at me (0..1). */
   bang(d) { if (d < 9) this.scare = Math.max(this.scare, 1.4 + this.rnd() * 1.6); if (d < 4) this.useT = Math.min(this.useT, 0.15 + this.rnd() * 0.4); }
+  /** Shells are coming down there: be somewhere else. */
+  flee(x, z) { const s = this.c.state, a = Math.atan2(s.x - x, s.z - z) + (this.rnd() - 0.5); this.rest = 0; this.scare = 3.5; const R = this.map.playR - 4; let gx = s.x + Math.sin(a) * 18, gz = s.z + Math.cos(a) * 18; const l = Math.hypot(gx, gz); if (l > R) { gx *= R / l; gz *= R / l; } this.goal = { x: gx, z: gz }; }
   aimed(level) { if (level > 0.75 && this.rnd() < 0.03 * this.q) this.bang(5); }
 
   update(dt, phase, now) {
@@ -22,7 +24,7 @@ export class PreyBot {
       const mv = Math.hypot(s.x - this.last.x, s.z - this.last.z); this.slow = mv < 0.6 * dt ? (this.slow || 0) + dt : 0; if (this.slow > 0.5) { this.stuck = (this.rnd() - 0.5) * 3; this.slow = 0; this.unstick = 0.8; } if (this.unstick > 0) { this.unstick -= dt; if (this.unstick <= 0) this.stuck = 0; }
       if (g.tree && Math.hypot(g.x - s.x, g.z - s.z) < 1.7) { I.ability = true; this.goal = null; } }
     this.last.x = s.x; this.last.z = s.z;
-    if (phase === 'hunt' && this.useT <= 0 && c.abilityReady && !TREE.has(A.verb)) { const need = this.scare > 0 || (['camo', 'zen', 'herd'].includes(A.verb) && this.rnd() < 0.02); if (need) { I.ability = true; this.useT = 1.5 + this.rnd() * 3; } }
+    if (phase === 'hunt' && this.useT <= 0 && c.abilityReady && !TREE.has(A.verb)) { const need = this.scare > 0 || (['camo', 'zen', 'herd', 'storm', 'quake', 'mud'].includes(A.verb) && this.rnd() < 0.02); if (need) { I.ability = true; this.useT = 1.5 + this.rnd() * 3; } }
     if (['shell', 'playdead', 'zen'].includes(c.verb)) { I.mx = I.mz = 0; } I.lookYaw = s.yaw + Math.sin(now * 0.0011) * 0.8; return I;
   }
 }

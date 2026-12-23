@@ -1,6 +1,6 @@
 // The referee. Runs on one player's computer (the host) and writes the shared match state `m`, which everybody else only reads.
 // Pure logic with an injected clock, so tools/sim.mjs can play hundreds of matches in Node.
-import { PHASE, DEFAULTS, SCORE, DISPUTE_WINDOW, DUEL, MAX_SNIPERS, VERSION } from './config.js';
+import { PHASE, DEFAULTS, SCORE, DISPUTE_WINDOW, DISPUTE_EARLY, DISPUTE_MAX, DUEL, MAX_SNIPERS, VERSION } from './config.js';
 import { SPECIES, PART } from '../animals/species.js';
 import { merge, deal, AUGMENT_BY_ID } from './augments.js';
 import { BOT_NAMES } from '../bots/sniperBot.js';
@@ -46,14 +46,20 @@ export class MatchHost {
     this.names = shuffle([...BOT_NAMES]); this.fillBots(); const ids = shuffle(hs.map(p => p.id)); m.q = []; for (let l = 0; l < o.laps; l++) { if (ids.length > 1) m.q.push(...ids); else { const b = m.P.filter(r => r[P.BOT]).map(r => r[P.ID]); m.q.push(ids[0], b[0], ids[0], b[1 % b.length]); } } m.R = m.q.length; this.nextRound(); return true;
   }
   /** Bots man the empty nests; they go as soon as friends turn up. */
-  fillBots() { const m = this.m, here = m.P.filter(r => !r[P.BOT] && r[P.ST] !== ST.AWAY).length, want = Math.max(0, m.o.minSnipers + 1 - here); let bots = m.P.filter(r => r[P.BOT]); while (bots.length > want) { const b = bots.pop(); if (m.q.slice(m.r).includes(b[P.ID])) break; m.P.splice(m.P.indexOf(b), 1); } let i = 0; while (bots.length < want && i < 12) { const id = 'bot' + i++; if (this.row(id)) continue; const b = [id, (this.names ||= [...BOT_NAMES])[i % BOT_NAMES.length], i - 1, 1, 0, ST.HUNT, -1, []]; m.P.push(b); bots.push(b); } }
+  fillBots() { const m = this.m, here = m.P.filter(r => !r[P.BOT] && r[P.ST] !== ST.AWAY).length, want = m.o.bots === false ? (here < 2 ? 1 : 0) : Math.max(here < 2 ? 1 : 0, m.o.minSnipers + 1 - here); let bots = m.P.filter(r => r[P.BOT]); while (bots.length > want) { const b = bots.pop(); if (m.q.slice(m.r).includes(b[P.ID])) break; m.P.splice(m.P.indexOf(b), 1); } let i = 0; while (bots.length < want && i < 12) { const id = 'bot' + i++; if (this.row(id)) continue; const b = [id, (this.names ||= [...BOT_NAMES])[i % BOT_NAMES.length], i - 1, 1, 0, ST.HUNT, -1, []]; m.P.push(b); bots.push(b); } }
   nextRound() {
     const m = this.m; m.r++; while (m.r < m.q.length) { const r = this.row(m.q[m.r]); if (r && r[P.ST] !== ST.AWAY) break; m.r++; } m.R = m.q.length; if (m.r >= m.q.length) { this.podium(); return; }
-    this.fillBots(); m.y = m.q[m.r]; m.sp = -1; m.K = m.S = null; m.D = []; this.claims.clear(); this.acks.clear(); this.good = []; this.killAt = 0; this.deadAt = 0; this.roundHits = {}; this.base = Object.fromEntries(m.P.map(p => [p[P.ID], p[P.PTS]]));
+    this.fillBots(); m.y = m.q[m.r]; m.sp = -1; m.K = m.S = null; m.D = []; this.claims.clear(); this.acks.clear(); this.good = []; this.killAt = 0; this.deadAt = 0; this.tough = false; this.roundHits = {}; this.base = Object.fromEntries(m.P.map(p => [p[P.ID], p[P.PTS]]));
     m.O = this.dealSpecies(); const snipers = m.P.filter(r => r[P.ID] !== m.y && r[P.ST] !== ST.AWAY); const nests = this.map.nestOrder(Math.min(10, Math.max(3, snipers.length)), m.vr).slice(); for (let i = nests.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [nests[i], nests[j]] = [nests[j], nests[i]]; } snipers.forEach((r, i) => { r[P.NEST] = nests[i % nests.length]; r[P.ST] = ST.HUNT; }); const y = this.row(m.y); y[P.NEST] = -1; y[P.ST] = ST.PREY; this.phase(PHASE.PICK, m.o.pickSeconds * 1000);
   }
-  /** Four animals nobody has seen in this match yet, of mixed sizes and with different tricks. */
-  dealSpecies() { if (this.used.size > SPECIES.length - 8) this.used.clear(); const pool = SPECIES.filter(s => !this.used.has(s.index)), out = [], small = s => s.size === 'tiny' || s.size === 'small'; let guard = 0; while (out.length < 4 && guard++ < 400) { const s = pool[Math.floor(this.rnd() * pool.length)]; if (out.includes(s)) continue; if (guard < 200 && (out.filter(q => q.ability.verb === s.ability.verb).length > 0 || (small(s) && out.filter(small).length > 1) || (s.size === 'huge' && out.some(q => q.size === 'huge')))) continue; out.push(s); } for (const s of out) this.used.add(s.index); return out.map(s => s.index); }
+  /** Four animals nobody has seen in this match yet: one big, one small, two in between, all with different tricks. Big ones are rarer on purpose, and better. */
+  dealSpecies() {
+    const big = s => s.size === 'large' || s.size === 'huge', out = [], take = f => {
+      let p = SPECIES.filter(s => !s.off && f(s) && !this.used.has(s.index)); if (p.length < 3) { for (const s of SPECIES) if (f(s)) this.used.delete(s.index); p = SPECIES.filter(s => !s.off && f(s)); }
+      p = p.filter(s => !out.includes(s)); const q = p.filter(s => !out.some(o => o.ability.verb === s.ability.verb)), L = q.length ? q : p, s = L[Math.floor(this.rnd() * L.length)]; out.push(s); this.used.add(s.index); };
+    take(big); take(this.rnd() < 0.55 ? s => s.size === 'tiny' : s => s.size === 'small'); take(s => s.size === 'medium'); take(s => s.size === 'medium' || s.size === 'small');
+    for (let i = 3; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out.map(s => s.index);
+  }
   podium() { const m = this.m; m.y = null; m.A = this.awards(); this.phase(PHASE.PODIUM, m.o.podiumSeconds * 1000); }
   lobby() { const m = this.m; m.y = null; m.P = []; m.D = []; m.q = []; m.r = -1; m.K = m.S = m.A = null; this.phase(PHASE.LOBBY); }
 
@@ -84,7 +90,7 @@ export class MatchHost {
       case 'wrong': if (r && m.ph === PHASE.HUNT) { this.stat(from).wrong++; this.add(from, SCORE.wrongAnimal); } break;
       case 'talk': if (m.ph === PHASE.HUNT) { this.stat(m.y).talk++; for (const p of m.P) if (p[P.ST] === ST.HUNT && p[P.AUG].includes('snitch')) this.add(p[P.ID], merge(p[P.AUG]).talkPay); } break;
       case 'hit': this.claims.set(from + ':' + a[0], { by: from, shot: a[0], t: +a[1] || this.now(), part: PART[a[2]] ? a[2] : 'body', dist: +a[3] || 0, gold: a[4] | 0, rico: a[5] | 0 }); this.settle(from + ':' + a[0]); break;
-      case 'ack': { const k = a[0] + ':' + a[1]; this.acks.set(k, { ok: !!a[2], why: a[3], hp: a[4] | 0, dead: !!a[5] }); if (a[5]) this.deadAt = this.now(); this.settle(k); break; }
+      case 'ack': { const k = a[0] + ':' + a[1]; this.acks.set(k, { ok: !!a[2], why: a[3], hp: a[4] | 0, dead: !!a[5] }); if (a[2] && a[4] > 2) this.tough = true; if (a[5]) this.deadAt = this.now(); this.settle(k); break; }
       case 'gone': if (from === m.y || a[0]) { if (!this.killAt && m.ph === PHASE.HUNT) { this.killAt = this.now(); const last = this.good.at(-1); m.K = last ? [last.by, last.shot, last.part, Math.round(last.dist)] : null; this.dirty = true; } } break; // the donkey finally fell over
       case 'dend': this.duelEnd(a[0], a[1], from); break;
     }
@@ -93,10 +99,10 @@ export class MatchHost {
   pick(id, i) { const m = this.m; if (m.ph !== PHASE.PICK || m.sp >= 0 || !(i >= 0 && i < 4)) return; m.sp = m.O[i]; m.z = Math.round(Math.max(this.now() + 700, Math.min(m.z, m.a + 7000))); this.dirty = true; } // a moment for the others to finish choosing their augments
 
   settle(key) {
-    const c = this.claims.get(key), k = this.acks.get(key), m = this.m; if (!c || !k || c.done) return; c.done = true; if (!k.ok) return; const r = this.row(c.by); if (!r) return; const sp = SPECIES[m.sp], x = merge(r[P.AUG]), st = this.stat(c.by); st.hits++; if (c.part === 'head') st.heads++; st.far = Math.max(st.far, c.dist); this.roundHits[c.by] = (this.roundHits[c.by] || 0) + 1;
-    let pts = sp.bounty * PART[c.part].pts * (c.part === 'head' ? x.head : 1) * (this.good.length ? 1 : x.first) * x.points * (c.gold ? 5 : 1) * (c.rico ? 2 : 1); if (c.dist >= SCORE.longShotM) pts += SCORE.longShot * x.long; if (k.dead) pts += SCORE.finalHit; pts = Math.round(pts); this.add(c.by, pts); const g = { by: c.by, shot: c.shot, t: c.t, pts, part: c.part, dist: c.dist };
+    const c = this.claims.get(key), k = this.acks.get(key), m = this.m; if (!c || !k || c.done) return; c.done = true; const kill = this.good.at(-1), late = !k.ok && k.why === 'dead' && !!this.killAt && !!kill && kill.by !== c.by && Math.abs(kill.t - c.t) <= DISPUTE_WINDOW * 1000; /* two bullets at the same moment, one of them a blink too late */ if (!k.ok && !late) return; const r = this.row(c.by); if (!r) return; const sp = SPECIES[m.sp], x = merge(r[P.AUG]), st = this.stat(c.by); st.hits++; if (c.part === 'head') st.heads++; st.far = Math.max(st.far, c.dist); this.roundHits[c.by] = (this.roundHits[c.by] || 0) + 1;
+    let pts = sp.bounty * PART[c.part].pts * (c.part === 'head' ? x.head : 1) * (this.good.length ? 1 : x.first) * x.points * (c.gold ? 5 : 1) * (c.rico ? x.bounce : 1) * (k.dead ? x.final : 1); if (c.dist >= SCORE.longShotM) pts += SCORE.longShot; if (k.dead) pts += SCORE.finalHit; pts = Math.round(pts); this.add(c.by, pts); const g = { by: c.by, shot: c.shot, t: c.t, pts, part: c.part, dist: c.dist };
     if (k.dead && !this.killAt) { this.killAt = this.now(); m.K = [c.by, c.shot, c.part, Math.round(c.dist)]; this.dirty = true; }
-    const other = m.o.gulag && [...this.good].reverse().find(h => h.by !== c.by && !h.used && Math.abs(h.t - c.t) <= DISPUTE_WINDOW * 1000 && this.row(h.by)?.[P.ST] === ST.HUNT); this.good.push(g); if (other && r[P.ST] === ST.HUNT) this.dispute(other, g);
+    const last = k.dead || this.killAt, other = m.o.gulag && (last || m.D.length < DISPUTE_MAX) && [...this.good].reverse().find(h => h.by !== c.by && !h.used && Math.abs(h.t - c.t) <= (last ? DISPUTE_WINDOW : DISPUTE_EARLY[this.tough ? 1 : 0]) * 1000 && this.row(h.by)?.[P.ST] === ST.HUNT); this.good.push(g); if (other && r[P.ST] === ST.HUNT) this.dispute(other, g);
   }
   /** Two hits at the same moment: the points go into the pot, both hunters go to the gulag. */
   dispute(h1, h2) { const m = this.m; h1.used = h2.used = true; this.add(h1.by, -h1.pts); this.add(h2.by, -h2.pts); this.set(h1.by, P.ST, ST.GULAG); this.set(h2.by, P.ST, ST.GULAG); this.stat(h1.by).duels++; this.stat(h2.by).duels++; const t0 = Math.round(this.now() + (this.killAt ? DISPUTE_WINDOW * 1000 + FINAL_CAM : DISPUTE_LAG)); m.D.push([++this.duelNo, h1.by, h2.by, Math.round(Math.abs(h1.t - h2.t)), Math.floor(this.rnd() * 1e6), t0, 0, null, h1.pts + h2.pts]); this.dirty = true; this.onDuel?.(m.D.at(-1)); }

@@ -29,7 +29,7 @@ export function createRadar() {
   }
   return {
     el,
-    /** d: { map, x, z, yaw, tall, snipers: [{ nest, x, z, see 0..1, aim 0..1, name, bx, bz (what is in the way) }] } */
+    /** d: { map, x, z, yaw, tall, snipers: [{ nest, x, z, see 0..1, aim 0..1, name, bx, bz (what is in the way) }], marks: [{ x, z, r, kind: 'trap' | 'flare' | 'strike', hot }] } */
     update(d) {
       const size = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1)); if (!size || !d) return; if (size !== px || map !== d.map) { px = canvas.width = canvas.height = size; map = d.map; S = px / 2 / (map.playR * RANGE + 5.5); base = null; shadeKey = ''; }
       if (!base) ground(); const key = d.snipers.map(s => s.nest).sort((a, b) => a - b).join() + ':' + d.tall.toFixed(1); if (key !== shadeKey) { shadeKey = key; tint(d.snipers.map(s => s.nest), d.tall); }
@@ -45,6 +45,9 @@ export function createRadar() {
       }
       g.font = `700 ${11.5 * u}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const [x, y, q] of marks) { const on = q.see > 0, hot = q.aim > 0.5, r = (hot ? 9.6 + Math.sin(now / 70) * 0.9 : 8.4) * u; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = on ? BLAZE : '#2b382e'; g.fill(); g.lineWidth = 1.4 * u; g.strokeStyle = on ? CHALK : `rgba(${SAGE},.9)`; g.stroke(); g.fillStyle = on ? '#160a04' : '#c9d3bf'; g.fillText((q.name || '?').charAt(0).toUpperCase(), x, y + 0.6 * u); }
+      for (const k of d.marks || []) { const x = X(k.x, k.z), y = Y(k.x, k.z); g.strokeStyle = g.fillStyle = k.kind === 'flare' ? '#ff7a5c' : '#ff3b1f'; g.lineWidth = 1.8 * u;
+        if (k.kind === 'trap') { const r = 4.6 * u; g.lineWidth = 2.4 * u; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); continue; }
+        g.beginPath(); g.arc(x, y, k.r * S, 0, 7); g.globalAlpha = k.kind === 'strike' ? 0.3 + 0.22 * Math.sin(now / 60) : 0.2; g.fill(); g.globalAlpha = 1; g.stroke(); }
       g.beginPath(); g.moveTo(mx, my - 7.5 * u); g.lineTo(mx + 5.2 * u, my + 5.4 * u); g.lineTo(mx, my + 2.6 * u); g.lineTo(mx - 5.2 * u, my + 5.4 * u); g.closePath(); g.fillStyle = CHALK; g.fill(); g.lineWidth = 1.6 * u; g.strokeStyle = 'rgba(13,21,16,.9)'; g.stroke();
     },
   };

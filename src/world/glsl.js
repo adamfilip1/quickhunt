@@ -12,6 +12,7 @@ export function createUniforms() {
     uGround: { value: null }, uGroundRect: v4(-128, -128, 1 / 256, 1 / 256),                                              // r sky visibility at the ground, g ground height (y + 8) / 48
     uEnv: { value: null }, uFog: v4(0.0016, 0.010, 0.26, -1.0), uFogSky: { value: new THREE.Vector3() }, uFogSun: { value: new THREE.Vector3() },  // even haze, mist density, mist falloff per metre, mist base height
     uWind: v4(0.8, 0.6, 1, 0), uBend: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uThermal: { value: 0 }, uPix: { value: 0.001 }, uNear: { value: 0 }, // leaves closer to the camera than this dissolve: whoever climbs a tree wants to see out
+    uHole: v4(0, 0, 0, 0),   // x, y, z, radius: leaves between the camera and this point part, so nobody vanishes completely inside a bush or a crown
   };
 }
 

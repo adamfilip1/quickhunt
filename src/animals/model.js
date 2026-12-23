@@ -31,7 +31,7 @@ export async function loadAnimal(speciesId, { patchMaterial = null, quality = 'h
 export class AnimalModel {
   constructor(sp, row, asset, map, patchMaterial, quality) {
     this.species = sp; this.asset = asset; this.row = row; this.quality = quality; this.stage = row.own ? 'own' : 'stand-in'; this.poser = new Poser(asset, sp); this.poser.seed = (count++ * 0.6180339) % 1; this.version = 0;
-    const b = asset.box, len = b[5] - b[2]; this.scale = row.scale || (row.own ? 1 : Math.sqrt(sp.h / asset.height * Math.max(0.2, sp.len / len))); const fur = { ...asset.fur, ...(row.fur || {}) }; if (!row.own || row.scale) fur.len = (fur.len || 0); this.fur = fur;
+    const b = asset.box, len = b[5] - b[2]; this.scale = row.scale || (row.own ? sp.grow || 1 : Math.sqrt(sp.h / asset.height * Math.max(0.2, sp.len / len))); const fur = { ...asset.fur, ...(row.fur || {}) }; if (!row.own || row.scale) fur.len = (fur.len || 0); this.fur = fur;
     const coat = this.coat = { ...COATS[row.coat] || COATS[fur.len > 0.02 ? 'fur' : fur.len > 0 ? 'sleek' : 'skin'], ...(row.look || {}), ...(row.tint ? { tint: row.tint } : {}) }; const u = this.uniforms = coatUniforms(coat, fur);
     this.root = new THREE.Group(); this.root.name = 'animal:' + sp.id; this.body = new THREE.Group(); this.body.scale.setScalar(this.scale); this.root.add(this.body); this.skeleton = new PoseSkeleton(asset.bones.length); this.skeleton.computeBoneTexture(); this.sphere = new THREE.Sphere(new THREE.Vector3(0, asset.height / 2, 0), 1);
     this.height = asset.height * this.scale; this.radius = Math.hypot(asset.height, len, b[3] - b[0]) * 0.55 * this.scale; this.mid = this.height * 0.5; this.draught = this.poser.draught * this.scale;

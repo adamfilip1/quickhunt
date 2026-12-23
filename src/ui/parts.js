@@ -44,6 +44,20 @@ export function toggle(onflip, label) {
   return { el, set(v, locked = false) { attr(el, 'aria-checked', String(!!v)); text(word, v ? 'On' : 'Off'); if (el.disabled !== locked) el.disabled = locked; } };
 }
 
+/** A number with - and +. set(value, locked) */
+export function stepper(values, onpick, label) {
+  let v = values[0]; const out = h('b'), go = d => { const i = values.indexOf(v), n = values[clamp((i < 0 ? 0 : i) + d, 0, values.length - 1)]; if (n !== v) onpick(n); }, mk = (t, d, l) => h('button', { type: 'button', 'aria-label': l, 'data-sfx': 'toggle', onclick: () => go(d) }, t), less = mk('\u2212', -1, `${label}: fewer`), more = mk('+', 1, `${label}: more`), el = h('span.fg-step', { role: 'group', 'aria-label': label }, less, out, more);
+  return { el, set(x, locked = false) { v = x; text(out, x); const i = values.indexOf(x); less.disabled = locked || i <= 0; more.disabled = locked || i >= values.length - 1; flag(el, 'is-locked', locked); } };
+}
+
+/** The loudspeaker in the corner: always there, one click for the slider, M for silence. */
+export function volumeKnob(ctx) {
+  const v = ctx.values(), face = h('span'), btn = h('button.fg-vol__b', { type: 'button', 'aria-label': 'Sound', title: 'Sound. M is mute, + and - change the volume', onclick: () => { pop = !pop; paint(); } }, face, key('M')), sl = slider({ min: 0, max: 1, step: .05, format: x => `${Math.round(x * 100)}%`, label: 'Game volume' }, x => { ctx.set('master', x); ctx.set('muted', x === 0); paint(); hold(); }), off = h('button.fg-vol__m', { type: 'button', onclick: () => api.mute() }), box = h('div.fg-vol__box', null, h('span', null, 'Game volume'), sl.el, sl.out, off), el = h('div.fg-vol', null, btn, box); let pop = false, t = 0, last = '';
+  const hold = (ms = 2600) => { clearTimeout(t); t = setTimeout(() => { pop = false; paint(); }, ms); }, paint = () => { const quiet = v.muted || v.master === 0, k = quiet ? 'silent' : 'sound'; if (k !== last) { last = k; face.replaceChildren(icon(k)); } sl.set(v.master); text(off, v.muted ? 'Unmute' : 'Mute'); flag(el, 'is-open', pop); flag(el, 'is-quiet', quiet); attr(btn, 'aria-expanded', String(pop)); };
+  box.addEventListener('pointerenter', () => clearTimeout(t)); box.addEventListener('pointerleave', () => hold(1200)); btn.addEventListener('click', () => { if (pop) hold(5000); }); paint();
+  const api = { el, paint, mute() { ctx.set('muted', !v.muted); if (!v.muted && v.master === 0) ctx.set('master', .5); pop = true; paint(); hold(1500); }, nudge(d) { ctx.set('master', clamp(Math.round((v.master + d) * 20) / 20, 0, 1)); ctx.set('muted', false); pop = true; paint(); hold(1500); } }; return api;
+}
+
 /** A slider with its value next to it. set(value) */
 export function slider({ min, max, step, format = v => v, label }, oninput) {
   const out = h('output'), el = h('input.fg-range', { type: 'range', min, max, step, 'aria-label': label });

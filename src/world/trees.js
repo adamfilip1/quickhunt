@@ -7,7 +7,8 @@ import { TREE_SHAPE } from './map.js';
 
 export const INST = /* glsl */`attribute vec4 iA, iB; vec3 turn(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x); }\n`;
 export const FADE = /* glsl */`varying vec2 vFade; void lodFade() { float k = ign(gl_FragCoord.xy); if (vFade.x >= 0. ? k > vFade.x : k <= -vFade.x) discard; }\n`;
-const NEAR = /* glsl */`uniform float uNear; void nearFade(vec3 p) { if (uNear > 0.) { float d = distance(p, cameraPosition); if (d < uNear && ign(gl_FragCoord.yx + 7.) > smoothstep(uNear * .55, uNear, d)) discard; } }\n`;
+const NEAR = /* glsl */`uniform float uNear; uniform vec4 uHole; void nearFade(vec3 p) { if (uNear > 0.) { float d = distance(p, cameraPosition); if (d < uNear && ign(gl_FragCoord.yx + 7.) > smoothstep(uNear * .55, uNear, d)) discard; }
+  if (uHole.w > 0.) { vec3 h = p - uHole.xyz, c = normalize(cameraPosition - uHole.xyz); float d = length(h - c * clamp(dot(h, c), 0., 2.8)); if (d < uHole.w && ign(gl_FragCoord.yx + 3.) > mix(.14, 1., smoothstep(uHole.w * .55, uHole.w, d))) discard; } }\n`;
 
 /** Lighting of leaves: soft from the front, glowing through when the sun is behind them. */
 export const LEAF_LIGHT = /* glsl */`

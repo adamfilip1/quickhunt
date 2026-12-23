@@ -8,13 +8,17 @@ export const TIPS = [
   'Hold your breath for a steady shot. Remember to start again afterwards.',
   'A running deer needs a lead of about one deer.',
   'The giraffe knows it is not hidden. Please do not bring it up.',
-  'The turtle earns 18 points a second. We call it danger pay.',
+  'The turtle earns more points a second than the giraffe. We call it danger pay.',
   'Two hits at the same moment are settled like adults: with pistols.',
   'Some animals bring copies of themselves. Shooting a copy costs 50 points.',
   'Birds leave when something big walks underneath them. Take the hint.',
   'A head shot counts as two hits. The animal only noticed one.',
   'Whispering is also talking. So is laughing at the elephant.',
-  'A bullet needs a fifth of a second to get there. Aim at the near future.',
+  'A bullet needs an eighth of a second to get there. Aim at the near future.',
+  'After half a minute every scope sees heat. After three quarters it rains lead.',
+  'Always the same tree in the way? Press R and move to the next nest.',
+  'The big ones have the better tricks. They need them.',
+  'Too loud? M is mute, plus and minus do the rest.',
   'The land shark is not native to this forest. We have asked.',
   'The goat is not dead. The goat is never dead.',
   'All animals recover fully before the next round. Most friendships do too.',
@@ -38,16 +42,17 @@ export const CUES = [
 /** How to play: four steps, drawn in art.js. */
 export const HOWTO = [
   ['Be the animal', 'You get four random ones and a few seconds to choose. Everyone else picks an upgrade for the rifle.'],
-  ['Run', 'You get a head start. Your map shows every nest, and an orange line means that one sees you. Sit still and the crows give you away. Half a minute is good, a whole one is legendary.'],
+  ['Run', 'You get a head start. Your map shows every nest, and an orange line means that one sees you. Sit still and the crows give you away. After half a minute the snipers get heat scopes, then buckshot.'],
   ['Shut up', 'The animal\'s microphone is live. Say a word and everybody hears a cow, exactly where you are.'],
-  ['Shoot, watch, argue', 'Right mouse button or Space for the scope, left to fire. Every shot gets a replay and a measurement. Two hits at once are settled in the gulag.'],
+  ['Shoot, watch, argue', 'Right mouse button or Space for the scope, left to fire, R for the next nest. Every shot gets a replay and a measurement. Two hits at once are settled in the gulag.'],
 ];
 export const HOWTO_SCORE = 'The animal scores for every second it survives. Snipers score for every hit. Then someone else has to be the animal.';
 
 /** Key list in the pause panel. The lead edits this when a binding changes. [keys, what it does]; keys in the icon form of keys() in parts.js. */
 export const KEYS = {
-  Sniper: [['Mouse', 'Aim'], ['RMB Space', 'Look through the scope and back'], ['LMB', 'Shoot'], ['Wheel', 'Zoom'], ['Shift', 'Hold your breath'], ['F', 'Use your active upgrade']],
+  Sniper: [['Mouse', 'Aim'], ['RMB Space', 'Look through the scope and back'], ['LMB', 'Shoot'], ['Wheel', 'Zoom'], ['Shift', 'Hold your breath'], ['R', 'Move to the next free nest'], ['F G', 'Use your gadgets']],
   Animal: [['W A S D', 'Move'], ['Shift', 'Sprint'], ['C', 'Crouch and sneak'], ['E', 'Dodge the way you are pushing'], ['Space', 'Special ability'], ['Mouse', 'Look around']],
+  Everyone: [['M', 'Sound off and on'], ['\u2212 +', 'Quieter, louder'], ['Esc', 'This panel']],
   Gulag: [['W A S D', 'Move'], ['LMB', 'Shoot'], ['R', 'Reload'], ['C', 'Crouch'], ['Shift', 'Sprint']],
 };
 

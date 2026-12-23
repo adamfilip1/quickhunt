@@ -16,7 +16,8 @@ export { createMic } from './mic.js';
 export { NAMES } from './names.js';
 
 const NOTHING = Object.freeze({ stop() {}, move() {}, rate() {}, gain() {}, level: () => 0, playing: false });
-const MAX_SOUNDS = 48, MAX_HRTF = 14, SOUND_SPEED = 343, BULLET_SPEED = 420;
+const CAM_LEVEL = 0.6, ANGER_LEVEL = 0.6;                    // the two loudest things in the game. People listen to each other on Discord meanwhile
+const MAX_SOUNDS = 48, MAX_HRTF = 14, SOUND_SPEED = 343, BULLET_SPEED = 640;     // m/s, as in core/config.js
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
 const rnd = (a, b) => a + Math.random() * (b - a), finite = (v, d) => (Number.isFinite(v) ? v : d);
 const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
@@ -54,7 +55,7 @@ export function createAudio({ context = null, base } = {}) {
     const effects = gainNode(volume.effects, worldAir), voice = gainNode(volume.voice, worldAir), ambience = gainNode(1, effects);
     const echo = ctx.createConvolver(); echo.normalize = false; const echoGain = gainNode(0.5, worldAir); echo.connect(echoGain);
     const effectsEcho = gainNode(volume.effects, echo), voiceEcho = gainNode(volume.voice, echo);
-    const camBus = gainNode(volume.effects, master), ui = gainNode(volume.effects, master), music = gainNode(volume.music, master);
+    const camBus = gainNode(volume.effects * CAM_LEVEL, master), ui = gainNode(volume.effects, master), music = gainNode(volume.music, master);
     bus = { master, worldGain, worldAir, effects, voice, ambience, echo, effectsEcho, voiceEcho, cam: camBus, ui, music, place: '' };
     setPlace('forest');
   }
@@ -157,7 +158,7 @@ export function createAudio({ context = null, base } = {}) {
   function shot({ at = null, mine = false, distance } = {}) {
     if (!live()) return;
     quietUntil = ctx.currentTime + rnd(7, 12); if (bed?.birds) { glide(bed.birds.gain, 0.04, 0.12); bed.birds.gain.setTargetAtTime(1, ctx.currentTime + 6, 4); }   // every bird in the hollow shuts up
-    if (mine) { play('rifle'); play('rifleTail', { delay: 0.012 }); glide(bus.ambience.gain, 0.25, 0.02); bus.ambience.gain.setTargetAtTime(1, ctx.currentTime + 0.9, 0.7); return; }
+    if (mine) { play('rifle', { gain: 0.55 }); play('rifleTail', { delay: 0.012, gain: 0.7 }); glide(bus.ambience.gain, 0.25, 0.02); bus.ambience.gain.setTargetAtTime(1, ctx.currentTime + 0.9, 0.7); return; }
     const d = finite(distance, point(at) ? distanceTo(at) : 80), near = 1 - ramp(d, 8, 40);
     if (near > 0) play('rifle', { at, gain: 0.75 * near });
     play('crackFar', { at, delay: Math.min(0.5, d / BULLET_SPEED), gain: 1 - near * 0.8 }); play('rifleFar', { at, delay: Math.min(0.62, d / SOUND_SPEED), gain: 1 - near * 0.5, rate: 1.06 - ramp(d, 60, 200) * 0.16 });
@@ -203,7 +204,7 @@ export function createAudio({ context = null, base } = {}) {
       }
       if (mouth.last?.playing) mouth.last.stop(big ? 0.03 : 0.05);
       const h = start(entry, pick(list, key), { name: 'animal:' + voiceId, at: p, bus: bus.voice, send: bus.voiceEcho, rate: big ? clamp(pitch, 0.7, 1.4) * rnd(0.97, 1.03) : Math.pow(clamp(finite(pitch, 1), 0.5, 2), 0.8) * rnd(0.965, 1.035), delay: 0,
-        volume: clamp(gain, 0, 4) * (big ? 1 : 0.32 + 0.78 * l), tone: big ? 1 : 0.45 + 0.55 * Math.sqrt(l), max: 4, ref: big ? 20 : 14, roll: 0.75, air: 75, wet: big ? 0.5 : 0.35 });
+        volume: 2.1 * clamp(gain, 0, 4) * (big ? 1 : 0.32 + 0.78 * l), tone: big ? 1 : 0.45 + 0.55 * Math.sqrt(l), max: 4, ref: 20, roll: 0.75, air: 75, wet: big ? 0.5 : 0.35 });
       mouth.last = h; return h;
     }, kind === 'talk' ? 0.35 : 1.2);
   }
@@ -212,12 +213,12 @@ export function createAudio({ context = null, base } = {}) {
   function tantrum(look = 0, seconds = 5, { at = null, pan = 0, delay = 0, gain = 1, seed } = {}) {
     if (!live()) return NOTHING;
     return whenLoaded('tantrum', entry => {
-      const analyser = ctx.createAnalyser(); analyser.fftSize = 512; const out = gainNode(clamp(gain, 0, 4), analyser); analyser.connect(bus.voice); const echo = gainNode(0.22, bus.voiceEcho); out.connect(echo);
+      const analyser = ctx.createAnalyser(); analyser.fftSize = 512; const out = gainNode(ANGER_LEVEL * clamp(gain, 0, 4), analyser); analyser.connect(bus.voice); const echo = gainNode(0.22, bus.voiceEcho); out.connect(echo);
       const handles = scheduleTantrum(entry.s, { look, seconds, seed }).map(e => start(entry, entry.s[e.kind][e.index], { name: 'tantrum' + look, at, pan, bus: out, send: null, wet: 0, rate: e.rate, delay: delay + e.at, volume: e.gain, max: 0, ref: 10, roll: 0.8 }));
       const x = new Float32Array(512), end = setTimeout(done, (seconds + delay + 2) * 1000); let on = true;
       function done() { on = false; out.disconnect(); echo.disconnect(); analyser.disconnect(); }
       return { stop(f = 0.05) { if (!on) return; for (const h of handles) h.stop(f); clearTimeout(end); setTimeout(done, 400); on = false; }, move(p) { for (const h of handles) h.move(p); }, rate() {}, gain(g) { if (on) glide(out.gain, g); },
-        level() { if (!on) return 0; analyser.getFloatTimeDomainData(x); let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return clamp(Math.sqrt(s / x.length) * 5, 0, 1); }, get playing() { return on; } };
+        level() { if (!on) return 0; analyser.getFloatTimeDomainData(x); let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return clamp(Math.sqrt(s / x.length) * 5 / ANGER_LEVEL, 0, 1); }, get playing() { return on; } };
     }, 1.5);
   }
 
@@ -296,7 +297,7 @@ export function createAudio({ context = null, base } = {}) {
   function setVolume(v = {}) {
     for (const k of Object.keys(volume)) if (Number.isFinite(v[k])) volume[k] = clamp(v[k], 0, 1);
     if (!bus) return;
-    glide(bus.master.gain, volume.master, 0.03); glide(bus.music.gain, volume.music, 0.03); for (const b of ['effects', 'effectsEcho', 'cam', 'ui']) glide(bus[b].gain, volume.effects, 0.03); for (const b of ['voice', 'voiceEcho']) glide(bus[b].gain, volume.voice, 0.03);
+    glide(bus.master.gain, volume.master, 0.03); glide(bus.music.gain, volume.music, 0.03); for (const b of ['effects', 'effectsEcho', 'cam', 'ui']) glide(bus[b].gain, volume.effects * (b === 'cam' ? CAM_LEVEL : 1), 0.03); for (const b of ['voice', 'voiceEcho']) glide(bus[b].gain, volume.voice, 0.03);
   }
 
   /** Fetch groups early: a voice id ('goat'), a group ('gulag', 'cam'...), a loop, or a list of them. Resolves when all are there (or have failed). */

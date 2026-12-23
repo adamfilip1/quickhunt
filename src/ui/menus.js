@@ -2,7 +2,7 @@
 // A screen is a function (ctx) -> { el, update(data), keydown?(event) -> true if used, destroy?() }. Data shapes: README.md
 import { h, add, text, show, flag, list, tick, clamp } from './dom.js';
 import { icon } from './icons.js';
-import { button, choice, toggle, micMeter } from './parts.js';
+import { button, choice, toggle, micMeter, stepper } from './parts.js';
 import { sign, blankSign, contours, howtoPicture } from './art.js';
 import { TIPS, NAMES, HOWTO, HOWTO_SCORE, MIC_TEXT } from './copy.js';
 
@@ -87,7 +87,8 @@ export function lobby(ctx) {
   const rules = h('div.fg-rules', null, h('h2', null, 'Rules'),
     row('Hunt lasts', 'huntSeconds', choice([[45, '45 s'], [60, '60 s'], [90, '90 s']], v => put('huntSeconds', v), 'Hunt lasts')),
     row('Everyone is the animal', 'laps', choice([[1, 'once'], [2, 'twice'], [3, '3 times']], v => put('laps', v), 'Laps')),
-    row('Snipers at least', 'minSnipers', choice([3, 4, 5, 6].map(v => [v, String(v)]), v => put('minSnipers', v), 'Snipers at least')),
+    row('Bots fill empty nests', 'bots', toggle(v => put('bots', v), 'Bots')),
+    row('Snipers, bots included', 'minSnipers', stepper([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], v => put('minSnipers', v), 'Snipers')),
     row('Bots shoot', 'botSkill', choice([['easy', 'badly'], ['normal', 'fine'], ['hard', 'well']], v => put('botSkill', v), 'Bot skill')),
     row('Rifle upgrades', 'augments', toggle(v => put('augments', v), 'Rifle upgrades')),
     row('Gulag for simultaneous hits', 'gulag', toggle(v => put('gulag', v), 'Gulag')),
@@ -115,8 +116,8 @@ export function lobby(ctx) {
       const s = p.isBot ? 'bot' : p.host ? '' : p.ready ? 'ready' : 'not ready'; if (r._st !== s) { r._st = s; state.replaceChildren(); add(state, s === 'ready' && icon('check'), h(`span${s === 'ready' ? '' : '.fg-quiet'}`, null, s === 'bot' ? 'born ready' : s)); }
     });
     if (!first) { if (diff.added.length) ctx.sfx('join'); else if (diff.removed.length) ctx.sfx('leave'); } first = false;
-    const free = Math.max(0, (set.minSnipers || 3) + 1 - ps.length); show(empty, free > 0); text(empty, free === 1 ? 'One empty nest. A bot will lie in it.' : `${free} empty nests. Bots will lie in them.`);
-    for (const [k, c] of S) c.set(set[k], !d.canEdit);
+    const bots = set.bots !== false, free = bots ? Math.max(0, (set.minSnipers || 3) + 1 - ps.length) : ps.length < 2 ? 1 : 0, sn = ps.length + free - 1; show(empty, true); text(empty, `${sn} ${sn === 1 ? 'sniper' : 'snipers'} against one animal. ` + (!free ? 'No bots.' : !bots ? 'You need somebody to play with, so one bot joins you.' : free === 1 ? 'One of them is a bot.' : `${free} of them are bots.`));
+    for (const [k, c] of S) c.set(set[k] ?? (k === 'bots'), !d.canEdit || (!bots && ['minSnipers', 'botSkill'].includes(k)));
     const others = ps.filter(p => !p.isBot && !p.host), ready = others.filter(p => p.ready).length, host = ps.find(p => p.host);
     text(main.label, d.canEdit ? 'Start the hunt' : mine?.ready ? 'Not ready after all' : 'I am ready'); main.disabled = !!(d.canEdit && d.canStart === false); flag(main, 'is-main', d.canEdit || !mine?.ready);
     text(side, d.canEdit ? (solo ? 'The bots do not mind waiting.' : !others.length ? 'Alone is fine too. The bots do not mind.' : ready === others.length ? 'Everyone is ready.' : `${ready} of ${others.length} ready. You can start anyway.`) : mine?.ready ? `Waiting for ${host?.name || 'the host'} to start.` : `${host?.name || 'The host'} decides when it starts.`);

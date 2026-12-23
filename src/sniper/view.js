@@ -35,7 +35,7 @@ export function createSniperView({ renderer, pipeline, world, camera, audio = nu
   const E = new THREE.Vector3(), F = new THREE.Vector3(), Rt = new THREE.Vector3(), Up = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), rnd = rng((Date.now() & 0xffff) + 7);
   let N = nest, time = 0, zoomI = 0, zoomC = S.zoom, sens = 1, yaw0 = 0, winded = 0, steady = 1, hbT = 0, idShot = 1, count = 0, golden = false, heart = null, cyc = 1, cycD = 1, cycSpeed = 1, stroke = false, cased = true, opened = true, closed = true, hidT = 0, flinch = 0, sens2 = 1;
   const rec = { p: 0, vp: 0, y: 0, vy: 0, z: 0, vz: 0, r: 0 }, lag = { x: 0, y: 0, vx: 0, vy: 0 }, pup = { x: 0, y: 0, vx: 0, vy: 0, z: 0 }, kick = { a: 0, t: 0, T: 1 }, flash = { t: 0, T: 0 }, gooS = { t: 0, T: 0, b: [] }, lead = { o: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, on: false, a: 0 }; let blindT = 0, lift = 1, blindOn = 0, adapt = 0, heat = 0, fired = 0, rangeT = 0, trig = 0, scopedAt = 0;
-  const zooms = () => M.zoomExtra ? [...SNIPER.zooms, M.zoomExtra] : SNIPER.zooms, auto = () => M.bolt < 0.5, play = (n, o) => audio?.play?.(n, o);
+  const zooms = () => SNIPER.zooms, auto = () => !!M.auto, play = (n, o) => audio?.play?.(n, o);
 
   function setNest(n) { N = n; yaw0 = S.yaw = n.yaw; S.pitch = 0; E.set(n.eye.x, n.eye.y, n.eye.z); const g = map?.heightAt ? map.heightAt(0, 0) + 1 : 0; S.pitch = Math.atan2(g - E.y, Math.hypot(E.x, E.z)); env?.dispose(); env = makeEnv(renderer, { sunDir: world.sunDir || { x: .5, y: .6, z: .3 }, nest: true, yaw: n.yaw }); for (const m of Object.values(mats)) { m.envMap = env.texture; m.envMapIntensity = 1.5; m.needsUpdate = true; } if (world.sunDir) U.uSunL.value.set(world.sunDir.x, world.sunDir.y, world.sunDir.z).normalize(); }
   setNest(nest);
@@ -102,8 +102,8 @@ export function createSniperView({ renderer, pipeline, world, camera, audio = nu
     fire() {
       if (!visible || blindOn > 0.5) return null; if (cyc < 1) { play('dryFire', { gain: 0.5 }); return null; }
       const d = F.clone(); if (!S.scoped) { const a = rnd() * 6.283, s = 0.020 * Math.sqrt(rnd()); d.addScaledVector(Rt, Math.cos(a) * s).addScaledVector(Up, Math.sin(a) * s).normalize(); }
-      const shot = createShot({ id: idShot++, by, look, o: E, d, mods: { ...M, golden: golden ? 1 : 0 } }); golden = false; count++;
-      const free = M.everyNthFree && count % M.everyNthFree === 0; stroke = !free; cycD = free ? 0.18 : SNIPER.boltTime * M.bolt; cyc = 0; cycSpeed = 1; cased = opened = closed = false; hidT = 0; fired = 0; S.canFire = false; S.boltT = cycD;
+      const shot = createShot({ id: idShot++, by, look, o: E, d, mods: { ...M, golden: golden ? 1 : 0, pellets: M.pellets | 0 } }); golden = false; count++;
+      const free = false; stroke = !free; cycD = SNIPER.boltTime * M.bolt; cyc = 0; cycSpeed = 1; cased = opened = closed = false; hidT = 0; fired = 0; S.canFire = false; S.boltT = cycD;
       // recoil: the picture jumps out of the glass, then settles back almost where it was
       const z = S.scoped ? Math.atan(T_HIP / zoomC) : 0.09, p = S.scoped ? 0.011 + z * 0.62 : 0.055; rec.vp += p * 30; rec.vy += (rnd() - 0.35) * p * 13; rec.vz += 2.1; rec.r += (rnd() - 0.4) * 0.05; pup.vx += (rnd() - 0.5) * 9; pup.vy -= 17; pup.z = 0.55;
       const mz = V.set(0, 0, RIFLE.muzzle + 0.01).applyMatrix4(R.root.matrixWorld).clone(); fx.shoot(mz, F, S.scoped); audio?.shot?.({ at: { x: mz.x, y: mz.y, z: mz.z }, mine: true, distance: 0 }); shot.muzzle = { x: mz.x, y: mz.y, z: mz.z }; return shot;

@@ -50,7 +50,7 @@ ui.screen('title', {
 ui.screen('lobby', {
   code, link?,      // shown in capitals; link only gets a copy button
   players: [{ id, name, me?, host?, ready?, isBot?, look? }],
-  settings: { huntSeconds, laps, minSnipers, botSkill, augments, gulag, voice },   // DEFAULTS from config.js fits, extra keys are ignored
+  settings: { huntSeconds, laps, bots, minSnipers, botSkill, augments, gulag, voice },   // DEFAULTS from config.js fits, extra keys are ignored
   canEdit,          // true for the host: rules can be changed, main button = "Start the hunt". false: "I am ready"
   canStart?,        // host only, default true
   mic,              // 'off' | 'on' | 'denied' | 'missing' | 'unavailable'
@@ -90,14 +90,15 @@ ui.screen('podium', {
 ui.hud({ role: 'sniper',
   time,                     // s left; last 10 s turn orange and tick
   round?, rounds?,          // 1-based
-  prey?: { name, species? },// with species: "Terka is the brown bear", without: "Terka is out there"
+  prey?: { name, species?, lives? }, // with species: "Terka is the brown bear, 3 hits left", without: "Terka is out there"
   points,                   // my match total. Counts up by itself; jumps of 15+ show "+150"
   gain?,                    // words next to that "+150", e.g. 'head shot'
   scoped, zoom, zooms?,     // zooms default [4,8,12]
   breath /*0..1*/, holding,
   bolt,                     // 0..1, 1 = ready (view.state.boltT as a fraction)
   augments: [id | { id, state?, left?, total?, badge? /*'2/3'*/ }],
-  f?: { id, state, left?, total?, name?, note? },    // the F key upgrade, state as below; null if none is owned
+  gear: [{ id, key, name, icon, tier?, state, left?, total?, count? }],   // keys at the bottom right: R (next nest), F and G (gadgets), state as below
+  clock?: { t, total, marks: [s, s] }, late,         // the hunt on one line with the moments when the rifles get better; late: 0, 1 heat scopes, 2 buckshot
   sounds: [{ angle, spread /*half width, rad*/, strength /*0..1*/, age /*s; gone after 1.6*/ }],
   players: [{ id, name, points, state, me? }],       // the OTHER players. state: 'hunting'|'gulag'|'benched'|'animal'|'gone'
   hint?, locked? })         // locked:false = pointer lock is missing: "Click to take aim"
@@ -107,7 +108,7 @@ ui.hud({ role: 'prey', species,
   hide?,                    // s left to hide: big countdown instead of clock and score. null/undefined during the hunt
   time, round?, rounds?,
   survived /*s, float*/, points /*earned this round*/,
-  hp, hpMax, stamina /*0..1*/,
+  hp, hpMax /*above 12 a ruler instead of rounds*/, stamina /*0..1*/, stun /*s, cannot move*/, slow /*s, half speed*/, clock?, late /*as above*/,
   ability: { name, state, left?, total?, key? /*'Space'*/, note? },
   seenBy,                   // number of snipers who can see me
   aims: [{ angle, level }], // 0..1 how close to me that scope points. From 0.97 it is orange and pulses: right at you
@@ -121,9 +122,10 @@ ui.hud({ role: 'gulag', names: { me, foe } /*or {a,b} for spectators*/, hpMe, hp
   spectator?, crosshair? /*false if the 3D side draws one*/, locked? })
 ```
 
-`state` of `f` and `ability`: `'ready' | 'active' | 'cooldown' | 'used' | 'passive'`. `left`/`total` in seconds drive the ruler for `active` and `cooldown`.
+`state` of `gear` and `ability`: `'ready' | 'active' | 'cooldown' | 'used' | 'passive'`. `left`/`total` in seconds drive the ruler for `active` and `cooldown`.
 
 ```js
+ui.knock({ title, sub, seconds, tone: 'rock'|'roar' })   // cracked glass or a red haze over everything, with a countdown. null ends it early
 ui.feed('Honza joined')
 ui.feed({ kind?, who?, me?, text, points?, seconds? })
   // kind picks the icon: 'hit'|'head'|'miss'|'down'|'wrong'|'dispute'|'gulag'|'voice'|'player'

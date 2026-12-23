@@ -3,10 +3,12 @@
 // A bullet is a point under gravity (no drag, so every client gets the same answer from the same shot).
 // ShotSim moves it in short exact parabola steps, asks the map for solids and the animals for their real posed surface,
 // and keeps track of the closest approach so a miss can be reported to the centimetre.
-import { SNIPER } from '../core/config.js';
+import { SNIPER, LATE } from '../core/config.js';
 
 /** Guided bullets ("Bend it"): slow enough to steer by hand, no gravity. turn = rad/s the path can bend. */
 export const STEER = { speed: 62, turn: 1.25 };
+/** Explosive tips: how close to the animal the bullet has to land, in metres. Three-piece: angle between two bullets that fly side by side. */
+export const BOOM = 1.7, FAN = 0.0042;
 const MAX_RANGE = 420;      // m of flight before we give up on it
 const STEP = 1.5;           // m per step
 const MAX_THICK = 3.2;      // m, the thickest solid a piercing bullet gets through
@@ -41,17 +43,26 @@ export function createShot({ id = 0, by = null, o, d, v, zero = SNIPER.zero, mod
   const a = norm(d);
   return {
     id, by, look, o: V(o.x, o.y, o.z), a, d: guided ? a : zeroDirection(a, speed, zero, g), v: speed, g, zero,
-    mods: { pierce: mods.pierce | 0, ricochet: mods.ricochet | 0, steer: +mods.steer || 0, golden: +mods.golden || 0 },
+    mods: { pierce: mods.pierce | 0, ricochet: mods.ricochet | 0, steer: +mods.steer || 0, golden: +mods.golden || 0, pellets: guided ? 0 : mods.pellets | 0, fan: guided ? 0 : mods.fan | 0, boom: mods.boom | 0 },
   };
 }
 
 const R4 = x => Math.round(x * 1e4) / 1e4, R6 = x => Math.round(x * 1e6) / 1e6;
 /** Shot as a short plain array for the network (1 mm at 1 km). */
-export const packShot = s => [s.id, s.by, R4(s.o.x), R4(s.o.y), R4(s.o.z), R6(s.d.x), R6(s.d.y), R6(s.d.z), R4(s.v), s.g ? 1 : 0, s.mods.pierce, s.mods.ricochet, s.mods.steer, s.mods.golden, s.look | 0];
+export const packShot = s => [s.id, s.by, R4(s.o.x), R4(s.o.y), R4(s.o.z), R6(s.d.x), R6(s.d.y), R6(s.d.z), R4(s.v), s.g ? 1 : 0, s.mods.pierce, s.mods.ricochet, s.mods.steer, s.mods.golden, s.look | 0, s.mods.pellets | 0, s.mods.fan | 0, s.mods.boom | 0];
+/** Length of a packed shot; the sender adds its clock behind it. */
+export const SHOT_FIELDS = 18;
 /** Inverse of packShot(). Run the shooter's own shot through both once so everybody simulates the same rounded numbers. */
 export function unpackShot(m) {
   const d = norm(V(m[5], m[6], m[7]));
-  return { id: m[0], by: m[1], o: V(m[2], m[3], m[4]), d, a: d, v: m[8], g: m[9] ? SNIPER.gravity : 0, zero: 0, look: m[14], mods: { pierce: m[10], ricochet: m[11], steer: m[12], golden: m[13] } };
+  return { id: m[0], by: m[1], o: V(m[2], m[3], m[4]), d, a: d, v: m[8], g: m[9] ? SNIPER.gravity : 0, zero: 0, look: m[14], mods: { pierce: m[10], ricochet: m[11], steer: m[12], golden: m[13], pellets: m[15] | 0, fan: m[16] | 0, boom: m[17] | 0 } };
+}
+
+/** All bullets of one pull of the trigger, the first one exactly where the shooter aimed. The same on every computer: the scatter comes from the shot's id. */
+export function bulletsOf(shot) {
+  const n = Math.max(shot.mods.pellets | 0, shot.mods.fan | 0); if (n < 2) return [shot]; let h = 2166136261; for (const c of shot.by + ':' + shot.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const R = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296; };
+  const yaw = Math.atan2(shot.d.x, shot.d.z), pitch = Math.asin(shot.d.y), out = [shot], buck = shot.mods.pellets > 1; for (let i = 1; i < n; i++) { let a = 0, b = 0; if (buck) { const q = i * 2.39996 + R() * 1.2, r = Math.sqrt((i - 0.5 * R()) / (n - 1)) * LATE.spread; a = Math.cos(q) * r; b = Math.sin(q) * r; } else a = ((i + 1) >> 1) * (i & 1 ? 1 : -1) * FAN; const c = Math.cos(pitch + b), d = { x: Math.sin(yaw + a) * c, y: Math.sin(pitch + b), z: Math.cos(yaw + a) * c }; out.push({ ...shot, d, a: d }); }
+  return out;
 }
 
 /**
@@ -95,7 +106,7 @@ export class ShotSim {
    * @returns {boolean} true when the flight is over (see this.result)
    */
   advance(tSec, targets = NONE) {
-    while (!this.done && this.t < tSec - 1e-9) this._step(Math.min(STEP / this.shot.v, tSec - this.t), targets);
+    this._targets = targets; while (!this.done && this.t < tSec - 1e-9) this._step(Math.min(STEP / this.shot.v, tSec - this.t), targets);
     return this.done;
   }
 
@@ -173,6 +184,7 @@ export class ShotSim {
   _move(x, y, z, t, d) { const p = this.pos; p.x = x; p.y = y; p.z = z; this.t = t; this.travelled += d; this.path.push([t, x, y, z]); }
 
   _finish(hit, stop) {
+    if (!hit && stop && this.shot.mods.boom) { let near = null; for (const T of this._targets || NONE) { const c = T.closest(stop.x, stop.y, stop.z, stop.x + 0.001, stop.y, stop.z); if (c && c.dist <= BOOM && (!near || c.dist < near.c.dist)) near = { c, T }; } if (near) hit = { targetId: near.T.id, kind: near.T.kind, part: 'body', x: near.c.qx, y: near.c.qy, z: near.c.qz, nx: stop.nx, ny: stop.ny, nz: stop.nz, t: stop.t, boom: true }; }
     this.done = true; const o = this.shot.o, at = hit || null; let miss = null; const b = this._best || this._other;
     if (!hit && b) {
       const ex = b.px - b.qx, ey = b.py - b.qy, ez = b.pz - b.qz, h = Math.hypot(b.fx, b.fz) || 1;
@@ -183,6 +195,19 @@ export class ShotSim {
     this.result = { hit, stop, miss, range: Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z), ricochets: this.bounces.length, pierced: this.pierced, bounces: this.bounces, length: this.travelled };
   }
 }
+
+/** Several bullets at once (buckshot, three-piece). Behaves like one ShotSim: the bullet that did best speaks for all of them. */
+export class SpreadSim {
+  constructor(shots, map) { this.shot = shots[0]; this.sims = shots.map(s => new ShotSim(s, map)); this.best = this.sims[0]; this.version = 0; this.done = false; this.struck = 0; }
+  advance(t, targets = NONE) {
+    if (this.done) return true; let all = true; for (const s of this.sims) if (!s.advance(t, targets)) all = false; if (!all) return false; const rank = s => { const r = s.result; return r.hit?.kind === 'prey' ? r.hit.part === 'head' ? -3 : -2 : r.hit ? -1 : r.miss ? r.miss.dist : 1e6; };
+    this.best = this.sims.reduce((a, b) => rank(b) < rank(a) - 1e-6 ? b : a); this.struck = this.sims.filter(s => s.result.hit?.kind === 'prey').length; this.done = true; this.version++; return true;
+  }
+  steer() {}
+  get path() { return this.best.path; } get result() { return this.done ? this.best.result : null; } get pos() { return this.best.pos; } get dir() { return this.best.dir; } get t() { return this.best.t; } get travelled() { return this.best.travelled; } get pierced() { return this.best.pierced; } get bounces() { return this.best.bounces; }
+}
+/** The flight of a shot, one bullet or many. */
+export const simFor = (shot, map) => { const L = bulletsOf(shot); return L.length > 1 ? new SpreadSim(L, map) : new ShotSim(shot, map); };
 
 /** Distance from a segment (start a, unit direction d, length L) to a point. */
 function segPoint(ax, ay, az, dx, dy, dz, L, c) {

@@ -77,7 +77,7 @@ export const NAMES = {
   hitAnimal:      { g: 'impact', v: 1, max: 4, ref: 18, wet: 0.25 },  // soft thump, never gory
   ricochet:       { g: 'impact', v: 0.9, max: 4, ref: 20, wet: 0.4 },
   deflect:        { g: 'impact', v: 1, max: 3, ref: 20, wet: 0.3 },   // greased, armoured, shell or rolled up: comic "p-toing"
-  explosion:      { g: 'impact', v: 1, max: 3, ref: 40, wet: 0.6 },   // spare
+  explosion:      { g: 'impact', v: 0.62, max: 3, ref: 40, wet: 0.6 },   // air strike, explosive tips, an elephant stamping
 
   // ------------------------------------------------------------------ bullet cam (played by audio.bulletCam(), listed for tests)
   camStart:       { g: 'cam', bus: 'cam', v: 1, max: 1, wet: 0, det: 0 },

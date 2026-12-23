@@ -6,9 +6,12 @@ Rychlá 3D hra do prohlížeče pro partu na Discordu: jeden je zvíře, ostatn�
 
 1. Jeden klikne na **Play with friends** a pošle ostatním odkaz (**Copy link**).
 2. Ostatní odkaz otevřou, napíšou jméno a kliknou na **Join**.
-3. Kdo lobby založil, spustí hru. Volná hnízda doplní boti.
+3. Kdo lobby založil, nastaví počet střelců, zapne nebo vypne boty a spustí hru.
 
-Puškohled je pravé tlačítko myši nebo mezerník, kolečko přibližuje, Shift zadrží dech, levé tlačítko střílí.
+Hlasitost je vpravo nahoře: `M` vypne zvuk, `−` a `+` ho ztlumí a zesílí.
+
+Puškohled je pravé tlačítko myši nebo mezerník, kolečko přibližuje, Shift zadrží dech, levé tlačítko střílí. `R` přejde do dalšího
+volného hnízda, `F` a `G` použijí vychytávky z augmentů. Po půl minutě vidí puškohledy teplo, po třech čtvrtinách honu se střílí broky.
 
 ## Jak to funguje
 

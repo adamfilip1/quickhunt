@@ -1,0 +1,4 @@
+// Numbers of the things snipers throw into the hollow. Pure data, Node-safe: the host needs them for a bot animal too.
+export const GEAR = { trapHold: 3, trapReach: 1.05, trapArm: 0.7, flareR: 18, flareSec: 8, freeze: 2, strikeDelay: 3, strikeSec: 2.4, shells: 12, strikeR: 9, blast: 3.3, blastDmg: 2 };
+/** Where and when the shells of a strike land: the same for everybody. */
+export function shells(x, z, seed) { let h = (seed >>> 0) || 1; const R = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296; }; return Array.from({ length: GEAR.shells }, (_, i) => { const a = R() * 6.283, r = GEAR.strikeR * Math.sqrt((i + 0.3 + R() * 0.5) / GEAR.shells); return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, at: GEAR.strikeDelay + GEAR.strikeSec * i / GEAR.shells + R() * 0.12 }; }); }

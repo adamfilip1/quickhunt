@@ -11,7 +11,7 @@ import { clamp, lerp, smooth } from './geom.js';
 
 const RAD = Math.PI / 180, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0);
 /** Seconds of each part: leaving the muzzle, cruise, slowing down, looking at it, leaving again (misses only). */
-const CUT = { hit: [0.36, 0.95, 0.55, 1.15, 0], miss: [0.32, 0.85, 0.45, 0.95, 0.6], blocked: [0.34, 0.9, 0.45, 1.05, 0] }, FINAL = [0.95, 1.9, 1.25, 2.3, 0.8];
+const CUT = { hit: [0.28, 0.7, 0.45, 1.1, 0], miss: [0.24, 0.6, 0.34, 0.8, 0.35], blocked: [0.24, 0.6, 0.36, 0.85, 0] }, FINAL = [0.95, 1.9, 1.25, 2.3, 0.8];
 const FUR = { sheep: 0xd8d2c4, polarbear: 0xe6e2d6, arcticfox: 0xe9e8e4, goat: 0xcfc6b4, fox: 0xb5602a, tiger: 0xc4742c, lion: 0xb98a4e, lioness: 0xb98a4e, elephant: 0x77706a, babyelephant: 0x837a74, rhino: 0x78726b, hippo: 0x6d5f5c, pig: 0xd9a79a, piglet: 0xe0b0a4, chicken: 0xd9c7a8, crow: 0x1c1d22, skunk: 0x24221f, gorilla: 0x26242a, penguin: 0x2a2c33, zebra: 0xcfccc4, cow: 0xcabfae, wolf: 0x8a857c, walrus: 0x8a6a56, shark: 0x7c858c, frog: 0x5f7c34, snake: 0x7a6a3c, crocodile: 0x5a5f3c, turtle: 0x6a6a40, peacock: 0x2a5a78, ostrich: 0x3a322c };
 const PART = { head: 'Head shot', neck: 'Neck', body: 'Body', leg: 'Leg', tail: 'Tail' }, STOPPED = { tree: 'tree', rock: 'rock', log: 'log', stump: 'stump', ground: 'ground', water: 'pond' }, KIND = { fir: 'spruce', beech: 'beech', birch: 'birch', oak: 'oak', dead: 'dead tree' };
 /** 0.004 -> "4 mm", 0.38 -> "38 cm", 2.31 -> "2.3 m", 14.2 -> "14 m" */
@@ -27,7 +27,7 @@ export function createBulletCam({ world, pipeline, camera, audio = null, ui = nu
   const P = V3(), D = V3(), R = V3(), H = V3(), C = V3(), L = V3(), rel = V3(), tmp = V3(), tmp2 = V3(), aim = V3(), cur = V3(), curL = V3(), Q = new THREE.Quaternion(), a2 = new THREE.Vector2(), b2 = new THREE.Vector2(), PO = {};
 
   // ---- the recorded flight, by distance flown
-  function track() { const p = J.sim.path; for (let i = J.len.length; i < p.length; i++) J.len.push(i ? J.len[i - 1] + Math.hypot(p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2], p[i][3] - p[i - 1][3]) : 0); return J.len[J.len.length - 1]; }
+  function track() { const p = J.sim.path; if (J.ver !== J.sim.version) { J.ver = J.sim.version; J.len.length = 0; } /* of several bullets another one turned out to be the best */ for (let i = J.len.length; i < p.length; i++) J.len.push(i ? J.len[i - 1] + Math.hypot(p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2], p[i][3] - p[i - 1][3]) : 0); return J.len[J.len.length - 1]; }
   function at(s, out, dir) { const p = J.sim.path, l = J.len, n = p.length; let lo = 0, hi = n - 1; if (n < 2) { const o = J.shot.o, d = J.shot.d; out.set(o.x + d.x * s, o.y + d.y * s, o.z + d.z * s); dir?.set(d.x, d.y, d.z); return s / J.shot.v; } if (s >= l[hi]) lo = hi - 1; else while (hi - lo > 1) { const k = (lo + hi) >> 1; if (l[k] <= s) lo = k; else hi = k; } while (lo > 0 && l[lo + 1] - l[lo] < 1e-5) lo--; const a = p[lo], b = p[lo + 1], h = l[lo + 1] - l[lo] || 1, k = (s - l[lo]) / h; out.set(a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k); dir?.set(b[1] - a[1], b[2] - a[2], b[3] - a[3]).normalize(); return a[0] + (b[0] - a[0]) * Math.min(k, 1); }
   /** Free way from a to a point `dist` away in direction d (unit), trunks, rocks and ground included. */
   function room(a, d, dist, pad = 0.14) { const h = map.raycast(a.x, a.y, a.z, d.x, d.y, d.z, dist + pad, { water: false }); return h ? Math.max(0, h.dist - pad) : dist; }

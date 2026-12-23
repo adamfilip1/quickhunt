@@ -1,6 +1,6 @@
 // Shared tuning. Pure data, Node-safe.
 export const GAME = 'Hunt and Shoot';
-export const VERSION = 2;               // bump when the network format changes
+export const VERSION = 3;               // bump when the network format changes
 export const MAX_SNIPERS = 10, MIN_SNIPERS = 3;
 
 export const DEFAULTS = {
@@ -11,7 +11,8 @@ export const DEFAULTS = {
   podiumSeconds: 20,
   laps: 1,              // how many times everybody is the animal
   botSkill: 'normal',   // easy | normal | hard
-  minSnipers: 3,        // empty nests are filled by bots up to this many
+  bots: true,           // empty nests are filled by bots ...
+  minSnipers: 3,        // ... up to this many snipers. With bots off only people play
   gulag: true, voice: true, augments: true,
 };
 
@@ -24,10 +25,13 @@ export const ACT = { MOVE: 0, AIR: 1, CLIMB: 2, SWING: 3, BURROW: 4, BALL: 5, PL
 export const AGILE = {
   turn: 1.45, accel: 1.6, brake: 2.2,      // times what the species has by itself
   stamina: 1.5, rest: 5,                   // sprint lasts longer, a full breath takes 5 s
-  dodge: { cd: 0.85, dur: 0.3, cost: 0.07, dist: { tiny: 2.7, small: 3, medium: 3.3, large: 3.2, huge: 2.6 } },   // E: a hop sideways without turning first
+  dodge: { dur: 0.3, cost: 0.07, cd: { tiny: 1.3, small: 1.2, medium: 1.0, large: 0.9, huge: 1.0 }, dist: { tiny: 1.7, small: 2.1, medium: 2.8, large: 3.8, huge: 3.8 } },   // E: a hop sideways without turning first. The bigger the target, the more it needs
   crows: { within: 5, after: 7, again: 4.5, late: 30, every: [5.5, 3] },   // who stays inside a circle of 5 m for 7 s gets crows overhead, and everybody can see those. After 30 s they follow wherever it runs
   tired: { from: 30, to: 60, speed: 0.84, breath: 0.45, rest: 2.6, dodge: 2.2 },   // from half a minute on an animal runs out of legs: slower, less breath, longer between two dodges
 };
+
+/** Seconds the big animals' tricks keep the snipers busy. */
+export const DAZE = { quake: 5, roar: 3, throw: 4, mud: 4, spit: 4.5, dazzle: 3 };
 
 export const SCORE = {
   surviveBonus: 150,    // alive at the end of the hunt
@@ -39,15 +43,26 @@ export const SCORE = {
 };
 
 export const SNIPER = {
-  bulletSpeed: 420,     // m/s
+  bulletSpeed: 640,     // m/s
   gravity: 9.81, zero: 80, // sights are zeroed at this range (m)
-  boltTime: 2.4,        // s between shots
+  boltTime: 1.9,        // s between shots
+  camSeconds: 2.3,      // roughly how long the bullet cam takes (sniper/bulletcam.js, CUT); tools/human.mjs reckons with it
   zooms: [4, 8, 12],
   hipFov: 58, breath: 4.0, // seconds of steady breath
-  sway: 0.0022,         // radians at rest while scoped
+  sway: 0.0017,         // radians at rest while scoped
 };
 
-export const DISPUTE_WINDOW = 0.8;     // two different snipers hit within this many seconds -> gulag
+/** The longer the hunt, the better the rifles. Times are for a hunt of 60 s, other lengths scale. Everybody sees it coming on the clock. */
+export const LATE = {
+  heat: 30,             // s: heat scopes. The animal glows through leaves, a dot shows where to aim, the bolt is quicker and bullets fly faster
+  buck: 45,             // s: buckshot. Every shot is a handful of bullets
+  bolt: 0.8, speed: 1.4, pellets: 8, spread: 0.0052,   // spread in radians: a circle of about 0.8 m at 80 m
+};
+/** Seconds into the hunt when a step begins. */
+export const lateAt = (key, huntSeconds) => LATE[key] * huntSeconds / 60;
+
+export const DISPUTE_WINDOW = 1;       // two different snipers hit within this many seconds -> gulag. Also when the second bullet finds the animal already dead: who killed it?
+export const DISPUTE_EARLY = [0.8, 0.35], DISPUTE_MAX = 2;   // the same for hits that do not end the hunt: animals with up to three lives, and tougher ones (they take hits all the time). At most two of those in a round
 export const DUEL = { hp: 100, body: 40, head: 100, leg: 28, mag: 6, reload: 1.5, seconds: 25, rageSeconds: 6.0, speed: 4.6, sprint: 6.4 };
 
 export const LAG = 0.14;               // seconds remote players are drawn in the past
