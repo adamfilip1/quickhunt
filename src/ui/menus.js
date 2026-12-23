@@ -71,7 +71,7 @@ function credits(close) {
 }
 
 /** net.status ({ state, detail }), a state or a sentence -> what to show, '' when all is well */
-const STATUS = { online: '', ok: '', connecting: 'Connecting', reconnecting: 'Connection lost. Trying again.', offline: 'Not connected.' };
+const STATUS = { online: '', ok: '', connecting: 'Connecting', reconnecting: 'Connection lost. Trying again.', offline: 'Not connected.', nobody: 'Nobody answered. Check the code. If it is right, one of your networks may be blocking direct connections.' };
 const statusText = x => !x ? '' : typeof x === 'string' ? STATUS[x] ?? x : x.state === 'online' ? '' : x.detail || STATUS[x.state] || '';
 
 /** 'lobby' { code, link?, players, settings, canEdit, mic, netKind, status, canStart? } */

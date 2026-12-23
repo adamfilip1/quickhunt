@@ -11,7 +11,8 @@ export const REASONS = {
   limit_reached: 'There are too many rooms on this page right now. Try again in a minute.',
   upstream_error: 'The room did not answer. Try again in a moment.',
   // the game server
-  no_server: 'This page has no game server.',
+  no_server: 'The game server does not answer.',
+  waking: 'Waking up the server. This can take a minute.',
   bad: 'The server did not understand this version of the game. Reload the page.',
   // directly between browsers
   no_webrtc: 'This browser does not allow direct connections between players.',

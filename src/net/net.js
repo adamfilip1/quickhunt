@@ -48,23 +48,26 @@ export const isHosted = () => typeof globalThis.claude?.use === 'function';
  * @param {boolean} [o.create] this code is new, so do not wait for others (default: true when there was no code)
  * @param {function} [o.onStatus] hears every status, also those while connecting
  * @param {AbortSignal} [o.signal] to give up while connecting
- * @param {string} [o.server] address of a game server elsewhere, e.g. wss://fair-game.onrender.com/ws
+ * @param {string} [o.server] address of a game server elsewhere, e.g. wss://quickhunt.onrender.com/ws. With 'auto' it comes first and is given
+ *   time to wake up; if it stays silent a new room is made directly between browsers and its code starts with 'd-', so nobody looks in the wrong place
  * @param {string[]} [o.relays] own meeting points for p2p (Nostr relays)   @param {object[]} [o.ice] extra ICE servers for p2p
  */
 export async function connect(o = {}) {
   const { kind = 'auto', name = '', signal, onStatus } = o;
   const given = cleanCode(o.code), create = o.create ?? !given, me = o.me || await whoAmI();
   const server = o.server || ownServer(), tried = []; let code = given || makeCode();
-  const order = kind !== 'auto' ? [kind] : isHosted() ? ['room'] : [...(server ? ['ws'] : []), 'p2p'];
+  const away = kind === 'auto' && !!o.server && !isHosted(), direct = away && given.startsWith('d-');
+  const order = kind !== 'auto' ? [kind] : isHosted() ? ['room'] : direct ? ['p2p'] : away ? (given && !create ? ['ws'] : ['ws', 'p2p']) : [...(server ? ['ws'] : []), 'p2p'];
   if (kind === 'auto' && !isHosted() && globalThis.navigator?.onLine === false && !server) order.length = 0;
 
   for (const k of order) {
+    if (k === 'p2p' && away && !direct) code = 'd-' + code;
     for (let again = 0; ; again++) {
       const core = createCore({ kind: k, code, id: me.id, name, listens: k === 'room' || k === 'p2p', quiet: k === 'room' ? ROOM_QUIET : undefined });
       if (onStatus) { core.net.on('status', onStatus); onStatus(core.net.status); }
       try {
         if (k === 'room') await openRoom(core, { create, signal, claude: o.claude, limit: o.limit });
-        else if (k === 'ws') { if (!server) throw new NetError('no_server'); await openWs(core, { url: server.replace(/^http/, 'ws'), secret: me.secret, create, signal, timeout: o.server || kind === 'ws' ? 8000 : 4000 }); }
+        else if (k === 'ws') { if (!server) throw new NetError('no_server'); const url = server.replace(/^http/, 'ws'), o2 = { url, secret: me.secret, create, signal, timeout: o.server || kind === 'ws' ? 8000 : 4000 }; if (away) await wakeUp(core, o2, o.patience ?? 70000); else await openWs(core, o2); }
         else if (k === 'p2p') await openP2p(core, { create, signal, relays: o.relays, ice: o.ice, refuse: o.refuse });
         else if (k === 'solo') return alone(core, 'solo');
         else throw new TypeError(`connect(): there is no kind '${k}'`);
@@ -81,6 +84,17 @@ export async function connect(o = {}) {
   const main = tried.find(t => ['full', 'version', 'taken', 'replaced', 'bad'].includes(t.reason)) || tried.at(-1) || { reason: 'offline', detail: REASONS.offline };
   const core = createCore({ kind: 'solo', code, id: me.id, name }); if (onStatus) core.net.on('status', onStatus);
   core.net.tried = tried; return alone(core, main.reason, main.detail);
+}
+
+/** A server on a free plan sleeps when nobody plays and needs up to a minute. Knock until it opens. */
+async function wakeUp(core, o, patience) {
+  const end = Date.now() + patience;
+  for (let n = 0; ; n++) {
+    try { return await openWs(core, { ...o, timeout: Math.min(15000, Math.max(3000, end - Date.now())) }); } catch (e) {
+      if (!(e instanceof NetError) || e.reason !== 'no_server' || Date.now() > end) throw e;
+      if (n === 0) core.status('connecting', 'waking'); await new Promise(r => setTimeout(r, 1500)); if (o.signal?.aborted) throw new NetError('left');
+    }
+  }
 }
 
 /** Just me. Everything works, nobody else is there. */
