@@ -6,6 +6,9 @@
 // len/h/w = body length (nose to rump), total height, body width in metres AS RENDERED IN THE GAME.
 // ability.verb is what the prey controller runs; name/desc are shown on the card. key is always SPACE.
 
+/** Raise it by one whenever an animal gets stronger, weaker, bigger or better paid: the statistics (zvirata.html) then start a new page. */
+export const BALANCE = 1;
+
 const A = (verb, name, desc, cd = 12, dur = 3, extra = {}) => ({ verb, name, desc, cd, dur, ...extra });
 
 export const SPECIES = [

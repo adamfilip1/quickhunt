@@ -36,6 +36,13 @@ v `src/core/stats.js`, jak se to posílá, je v `src/core/count.js`. Na jiné ad
 - `huntandshoot.eu/?ja` označí prohlížeč jako můj: vše z něj se počítá zvlášť pod `moje`. `?cizi` to zase vypne.
 - `huntandshoot.eu/?ref=tiktok` je odkaz pro jedno místo: ve statistikách je vidět, kolik lidí odtud přišlo.
 
+### Zvířata: komu přidat a komu ubrat
+
+<https://huntandshoot.eu/zvirata> ukazuje, kolik které zvíře vydrží, když ho hraje člověk, jak často přežije celý hon a jak často si ho lidi
+vezmou. **Co jsem hrál já** jsou kola uložená přímo v prohlížeči, ve kterém se hraje, **Všechny hry** se berou z GoatCounteru (tam musí být
+zapnuté *Allow adding visitor counts on your website*). Po každé úpravě síly zvířat zvedni `BALANCE` v `src/animals/species.js` o jedničku,
+čísla pak začnou znovu od nuly.
+
 ## Kde co je
 
 `src/core/config.js` čísla a pravidla, `src/animals/species.js` zvířata, jejich schopnosti a hit zóny, `src/core/augments.js` augmenty,
