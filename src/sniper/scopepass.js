@@ -17,8 +17,17 @@ float sn_digit(vec2 p, int d){ if (d < 0) return 9.; int m = d == 0 ? 63 : d == 
   if ((m & 16) != 0) r = min(r, sn_bar(p, vec2(0., .88), vec2(0., .12))); if ((m & 32) != 0) r = min(r, sn_bar(p, vec2(0., 1.88), vec2(0., 1.12))); if ((m & 64) != 0) r = min(r, sn_bar(p, vec2(.12, 1.), vec2(.88, 1.))); return r; }
 float sn_number(vec2 p, float n, float w){ float v = 9.; int k = int(n + .5); float x = p.x; for (int i = 0; i < 4; i++) { if (i > 0 && k == 0) break; v = min(v, sn_digit(vec2(x, p.y), k % 10)); k /= 10; x += w; } return v; }`;
 
+// The world around the tube is far out of focus, so a small picture of it will do: first a quarter of the size, then a wide soft disc. (On a sharp screen the same disc
+// at full size cost more than anything else in the frame.) Stored as square roots.
+const SMALL_FRAG = /* glsl */`
+precision highp float; varying vec2 vUv; uniform sampler2D tInput; uniform vec2 uTexel;
+void main(){ vec3 a = vec3(0.); for (int i = 0; i < 4; i++) { vec3 c = texture2D(tInput, vUv + vec2(i < 2 ? -1. : 1., i == 0 || i == 2 ? -1. : 1.) * uTexel).rgb; a += c * c; } gl_FragColor = vec4(sqrt(a * .25), 1.); }`;
+const FAR_FRAG = /* glsl */`
+precision highp float; varying vec2 vUv; uniform sampler2D tInput; uniform vec2 uTexel; uniform vec4 uView;
+void main(){ vec3 a = vec3(0.); vec2 k = vec2(uTexel.x / uTexel.y, 1.) * .5 * uView.w; for (int i = 0; i < 36; i++) { float n = float(i) + .5, l = sqrt(n / 36.), t = n * 2.39996; vec3 c = texture2D(tInput, vUv + vec2(cos(t), sin(t)) * l * k).rgb; a += c * c; } gl_FragColor = vec4(sqrt(a / 36.), 1.); }`;
+
 const SCOPE_FRAG = /* glsl */`
-precision highp float; varying vec2 vUv; uniform sampler2D tInput, tLens; uniform vec2 uResolution; uniform float uTime;
+precision highp float; varying vec2 vUv; uniform sampler2D tInput, tLens, tFar; uniform vec2 uResolution; uniform float uTime;
 uniform vec4 uCircle;   // centre xy, radius (units: half the picture height, y up), 1 = looking through (0 while the rifle is still coming up)
 uniform vec4 uPupil;    // eye shadow offset xy, size, softness
 uniform vec4 uView;     // half-heights per mil, zoom, darkness outside, blur outside
@@ -36,13 +45,12 @@ void main(){
 
   // ---- the world around the tube: the other eye's view, dark and far out of focus
   if (r > .97) {
-    vec3 a = vec3(0.); float w = 0.; float rot = sn_h(gl_FragCoord.xy + fract(uTime) * 61.) * 6.283, B = uView.w;
-    if (B > .002) { for (int i = 0; i < 14; i++) { float k = float(i) + .5, l = sqrt(k / 14.) * B, t = k * 2.39996 + rot; a += lin(pic(s + vec2(cos(t), sin(t)) * l)); w += 1.; } a /= w; } else a = lin(pic(s));
+    vec3 a = uView.w > .002 ? lin(texture2D(tFar, vUv).rgb) : lin(pic(s));
     float far = smoothstep(1.02, 1.75, r); // eyepiece rubber, so close that it is only a soft black ring with a bit of sky on its upper edge
     float ring = 1. - smoothstep(1.0, 1.42, r); vec3 rub = vec3(.0022, .0022, .0025) + vec3(.020, .023, .028) * smoothstep(.1, 1., q.y / r) * smoothstep(1.02, 1.10, r) * (1. - smoothstep(1.12, 1.34, r));
     vec3 o = a * mix(1., mix(.012, .16, far), uView.z); o = mix(o, rub, ring * uView.z); o = mix(o, o * vec3(.82, .93, 1.12), uView.z * .6);
     // inner wall of the ocular catches the rim of the picture
-    float wall = smoothstep(1., 1.006, r) * (1. - smoothstep(1.012, 1.055, r)); vec3 wl = lin(pic(uCircle.xy + q / r * R * (1.94 - r))) * .05; o += wl * wall * in_ * smoothstep(uPupil.z + .3, uPupil.z - .1, length(q - uPupil.xy)); col = o;
+    if (r < 1.056 && in_ > 0.) { float wall = smoothstep(1., 1.006, r) * (1. - smoothstep(1.012, 1.055, r)); vec3 wl = lin(pic(uCircle.xy + q / r * R * (1.94 - r))) * .05; o += wl * wall * in_ * smoothstep(uPupil.z + .3, uPupil.z - .1, length(q - uPupil.xy)); } col = o;
   }
   // ---- through the glass
   if (edge > 0.) {
@@ -50,8 +58,8 @@ void main(){
     if (in_ < .5) c = lin(pic(s));
     else {
       float r2 = r * r, bar = 1. + .012 * r2 + .036 * r2 * r2; vec2 b = q * bar; float ca = .0012 * r2 + .0052 * r2 * r2 * r2; vec2 C = uCircle.xy; float bl = (.0025 + uRet.w * .020) * smoothstep(.55, 1., r) + uRet.w * .012;
-      c = vec3(lin(pic(C + b * R * (1. - ca))).r, lin(pic(C + b * R)).g, lin(pic(C + b * R * (1. + ca))).b);
-      if (bl > .0006) { vec3 e = vec3(0.); for (int i = 0; i < 6; i++) { float t = float(i) * 1.0472 + r * 9.; vec2 o = vec2(cos(t), sin(t)) * bl; e += vec3(lin(pic(C + (b * (1. - ca) + o) * R)).r, lin(pic(C + (b + o) * R)).g, lin(pic(C + (b * (1. + ca) + o) * R)).b); } c = mix(c, e / 6., smoothstep(.0006, .004, bl)); }
+      vec3 mid = lin(pic(C + b * R)); c = vec3(lin(pic(C + b * R * (1. - ca))).r, mid.g, lin(pic(C + b * R * (1. + ca))).b);
+      if (bl > .0006) { vec3 e = vec3(0.); for (int i = 0; i < 5; i++) { float t = float(i) * 1.2566 + r * 9.; e += lin(pic(C + (b + vec2(cos(t), sin(t)) * bl) * R)); } c = max(c + (e * .2 - mid) * smoothstep(.0006, .004, bl), 0.); } // soft towards the rim, more so after a shot
       c = mix(c, vec3(dot(c, vec3(.3, .59, .11))), -.06) * vec3(.985, 1.0, .965); c *= 1. - .16 * r2 * r2;
       vec2 m = q * R / uView.x; // position in mils (thousandths)
       float pm = px / uView.x;  // one pixel in mils
@@ -77,7 +85,7 @@ void main(){
       // ---- lead marker: a small amber diamond with a tick to the crosshair, and the range underneath
       if (uLead.z > .01) { vec2 e = (q - uLead.xy) * R / px; float cs = cos(uLead.w), sn = sin(uLead.w); vec2 f = vec2(e.x * cs - e.y * sn, e.x * sn + e.y * cs); float dm = abs(abs(f.x) + abs(f.y) - 9.); float k = (1. - smoothstep(.7, 1.7, dm)) + (1. - smoothstep(1.1, 2., length(e))); float ld = 1. - smoothstep(2., 3.4, dm); c *= 1. - .5 * ld * uLead.z; vec3 am_ = vec3(1., .56, .10);
         vec2 u = uLead.xy, v = -u; float L = length(u), h = clamp(dot(q - u, v) / max(1e-6, L * L), 0., 1.), ds = length(q - u - v * h) * R / px; float dash = step(.5, fract(h * L * R / px / 9.)) * smoothstep(11., 13., h * L * R / px) * smoothstep(.0, .02, L); k = max(k, (1. - smoothstep(.4, 1.3, ds)) * dash * .55); c = mix(c, am_, clamp(k, 0., 1.) * uLead.z); }
-      if (uRange.x > .5) { float hgt = .020; vec2 t = (q - vec2(.30, -.335)) / hgt; float v = sn_number(t, uRange.x, 1.62), w = .13, a = px / R / hgt; float ds = 1. - smoothstep(w - a * .5, w + a, v); float gl = exp(-v * v * 3.) * .22; vec2 mm = t - vec2(1.75, 0.); float M = min(min(sn_bar(mm, vec2(0.), vec2(0., .95)), sn_bar(mm, vec2(.42, .0), vec2(.42, .9))), min(sn_bar(mm, vec2(.84, 0.), vec2(.84, .8)), sn_bar(mm, vec2(.05, .95), vec2(.74, .95)))); ds = max(ds, 1. - smoothstep(w * .8 - a * .5, w * .8 + a, M)); c = mix(c, vec3(1., .36, .06), ds * uRange.y); c += vec3(1., .30, .04) * gl * uRange.y * .6; }
+      if (uRange.x > .5) { float hgt = .020; vec2 t = (q - vec2(.30, -.335)) / hgt; if (abs(t.x + .8) < 5.6 && abs(t.y - 1.) < 3.) { float v = sn_number(t, uRange.x, 1.62), w = .13, a = px / R / hgt; float ds = 1. - smoothstep(w - a * .5, w + a, v); float gl = exp(-v * v * 3.) * .22; vec2 mm = t - vec2(1.75, 0.); float M = min(min(sn_bar(mm, vec2(0.), vec2(0., .95)), sn_bar(mm, vec2(.42, .0), vec2(.42, .9))), min(sn_bar(mm, vec2(.84, 0.), vec2(.84, .8)), sn_bar(mm, vec2(.05, .95), vec2(.74, .95)))); ds = max(ds, 1. - smoothstep(w * .8 - a * .5, w * .8 + a, M)); c = mix(c, vec3(1., .36, .06), ds * uRange.y); c += vec3(1., .30, .04) * gl * uRange.y * .6; } }
       // ---- glass: dust and grease, more of it when the sun looks in
       vec3 dl = texture2D(tLens, q * .46 + .5).rgb; float glare = uSun.z; c *= 1. - .10 * dl.r - .035 * dl.b; vec3 warm = vec3(1., .86, .62); c += warm * glare * (dl.r * .055 + dl.b * .035 + smoothstep(.35, .9, dl.g) * .030);
       if (glare > .002) { vec2 sp = uSun.xy; float sd = length(q - sp); c += warm * glare * (.34 * exp(-sd * 1.5) + .05); for (int i = 0; i < 5; i++) { float k = float(i), f = -.34 - k * .31 + (i == 2 ? 1.05 : 0.); vec2 g = sp * f; float gr = .05 + .045 * mod(k * 1.7, 2.3), gd = length(q - g); vec3 tint = i == 0 ? vec3(.5, 1., .7) : i == 1 ? vec3(1., .55, .8) : i == 2 ? vec3(.6, .7, 1.) : i == 3 ? vec3(1., .8, .4) : vec3(.55, 1., .95); c += tint * glare * .030 * smoothstep(gr, gr * .86, gd) * (.45 + .55 * smoothstep(gr * .5, gr, gd)); } float arc_ = smoothstep(.90, .985, r) * smoothstep(-.2, .9, dot(q / r, normalize(sp + 1e-4))); c += warm * glare * .16 * arc_; }
@@ -132,8 +140,10 @@ void main(){
 const v4 = (a = 0, b = 0, c = 0, d = 0) => ({ value: new THREE.Vector4(a, b, c, d) });
 /** Scope look. Push the returned object into pipeline.finalPasses. */
 export function createScopePass(tex) {
-  const u = { tInput: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, tLens: { value: tex.lens }, uCircle: v4(0, 0, 0.93, 0), uPupil: v4(0, 0, 1.16, 0.12), uView: v4(0.004, 4, 0, 0), uRet: v4(1, 0.9, 0, 0), uSun: v4(), uLead: v4(), uRange: v4(), uFlash: { value: 0 } };
-  return { enabled: false, name: 'scope', u, material: new THREE.ShaderMaterial({ name: 'scope-pass', uniforms: u, vertexShader: VERT, fragmentShader: SCOPE_FRAG, depthTest: false, depthWrite: false, toneMapped: false }) };
+  const u = { tInput: { value: null }, tFar: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, tLens: { value: tex.lens }, uCircle: v4(0, 0, 0.93, 0), uPupil: v4(0, 0, 1.16, 0.12), uView: v4(0.004, 4, 0, 0), uRet: v4(1, 0.9, 0, 0), uSun: v4(), uLead: v4(), uRange: v4(), uFlash: { value: 0 } };
+  const step = (name, fragmentShader, more) => ({ div: 4, material: new THREE.ShaderMaterial({ name, uniforms: { tInput: { value: null }, uTexel: { value: new THREE.Vector2() }, ...more }, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false }) });
+  const pre = { on: () => u.uView.value.w > 0.002, into: u.tFar, steps: [step('scope-small', SMALL_FRAG), step('scope-far', FAR_FRAG, { uView: u.uView })] };
+  return { enabled: false, name: 'scope', u, pre, material: new THREE.ShaderMaterial({ name: 'scope-pass', uniforms: u, vertexShader: VERT, fragmentShader: SCOPE_FRAG, depthTest: false, depthWrite: false, toneMapped: false }) };
 }
 /** Spit, blindfold, flash. */
 export function createEyePass(tex) {
