@@ -1,7 +1,7 @@
 // The ground: mesh from map.heightAt, five or six scanned surfaces blended by height, and the data textures that everything growing on it reads.
 import * as THREE from 'three';
 import { NOISE, LIGHT } from './glsl.js';
-import { packSurfaces } from './assets.js';
+import { packSurfaces, fsq } from './assets.js';
 
 /** Layers of the ground array texture, in this order. tile = metres per repeat. */
 export const GROUND = [
@@ -36,11 +36,11 @@ export function groundData(map) {
 
 const VERT = /* glsl */`varying vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const FRAG = /* glsl */`
-precision highp sampler2DArray; varying vec3 vP, vN; uniform sampler2DArray uGC, uGD; uniform sampler2D uW0, uW1; uniform vec4 uWRect; uniform float uTile[6];
+precision highp sampler2DArray; varying vec3 vP, vN; uniform sampler2DArray uGC, uGD; uniform sampler2D uW0, uW1, uSlow, uFast; uniform vec4 uWRect; uniform float uTile[6];
 ${NOISE}${LIGHT}
 void main() {
   vec3 V = cameraPosition - vP; float dist = length(V); V /= dist; vec2 P = vP.xz, dx = dFdx(P), dy = dFdy(P); float foot = max(length(dx), length(dy));
-  float n1 = fbm(P * .85), n2 = fbm(P * .13 + 5.), n3 = fbm(P * .85 + 31.), n4 = vnoise(P * 3.1 + 9.); vec2 q = (P + (vec2(n1, n3) - .47) * 4.2 + (vec2(n2, fbm(P * .13 + 40.)) - .47) * 5. + (vec2(n4, vnoise(P * 3.1 + 70.)) - .5) * .7 - uWRect.xy) * uWRect.zw; vec2 e = min(q, 1. - q); float in_ = smoothstep(.0, .02, min(e.x, e.y));
+  vec4 slow = texture2D(uSlow, P / 256. + .5), fast = texture2D(uFast, P / 32.); float n1 = fast.r, n2 = slow.r, n3 = fast.g; vec2 q = (P + (vec2(n1, n3) - .47) * 4.2 + (slow.rg - .47) * 5. + (fast.ba - .5) * .7 - uWRect.xy) * uWRect.zw; vec2 e = min(q, 1. - q); float in_ = smoothstep(.0, .02, min(e.x, e.y));
   vec4 a = mix(vec4(.55, .45, 0., 0.), texture2D(uW0, q), in_), b = mix(vec4(.2, 0., 0., 0.), texture2D(uW1, q), in_);
   float w[6]; w[0] = a.r; w[1] = a.g + a.r * smoothstep(.56, .70, n2) * .5; w[2] = a.b * (.30 + 1.3 * n1) + a.r * smoothstep(.56, .72, n3) * .45; w[0] += a.b * smoothstep(.40, .66, n3) * .75; w[3] = a.a; w[4] = b.r * (.35 + 1.5 * n1) + a.r * smoothstep(.62, .78, n1 * .6 + n2 * .5) * .55; w[5] = b.g;
   int id[3]; float ww[3]; for (int k = 0; k < 3; k++) { id[k] = 0; ww[k] = -1.; for (int i = 0; i < 6; i++) if (w[i] > ww[k]) { ww[k] = w[i]; id[k] = i; } w[id[k]] = -2.; }
@@ -52,7 +52,7 @@ void main() {
     hb[k] = ww[k] + (C[k].a - .5) * .75; top = max(top, hb[k]); }
   vec3 alb = vec3(0.); vec4 dt = vec4(0.); float hgt = 0., s = 0.; for (int k = 0; k < 3; k++) { float m = max(0., hb[k] - top + .16); alb += C[k].rgb * m; dt += D[k] * m; hgt += C[k].a * m; s += m; } alb /= s; dt /= s; hgt /= s;
   // large, slow changes of tone keep it alive from far away
-  float mac = fbm(P * .055 + 11.), m2 = fbm(P * .31 + 3.); alb *= (.52 + .92 * mac) * (.56 + .86 * m2); alb = mix(vec3(dot(alb, vec3(.3, .55, .15))), alb, .82); alb = mix(alb, alb * vec3(.66, .92, .50), smoothstep(.48, .74, fbm(P * .21 + 60.)) * .75 * (1. - a.a)); alb *= mix(vec3(1.), vec3(1.05, .99, .90), smoothstep(.45, .7, n2)); 
+  float mac = slow.b, m2 = slow.a; alb *= (.52 + .92 * mac) * (.56 + .86 * m2); alb = mix(vec3(dot(alb, vec3(.3, .55, .15))), alb, .82); alb = mix(alb, alb * vec3(.66, .92, .50), smoothstep(.48, .74, texture2D(uSlow, P * .00265 + .37).a) * .75 * (1. - a.a)); alb *= mix(vec3(1.), vec3(1.05, .99, .90), smoothstep(.45, .7, n2)); 
   float wet = clamp(b.a * 1.1 + smoothstep(.55, .75, n3 * .5 + m2 * .5) * .35 - hgt * .25, 0., 1.); alb *= mix(1., .55, wet); float rough = mix(dt.b, .44, wet * .7);
   vec2 nm = dt.rg * 2. - 1.; vec3 N = normalize(vec3(vN.x + nm.x * 1.15, vN.y, vN.z + nm.y * 1.15)); float cav = mix(1., dt.a, .85) * mix(.62, 1.06, smoothstep(.05, .75, hgt));
   float above, vis = canopy(vP, above); float sun = sunStatic(vP + vN * .03, .06, 0.) * sunDynamic(vP + vN * .02, .03) * smoothstep(-.05, .12, dot(vN, uSunDir)); sun *= mix(1., smoothstep(-.1, .55, hgt + max(dot(N, uSunDir), 0.) - .15), .6);
@@ -62,10 +62,18 @@ void main() {
   gl_FragColor = finish(c, vP, 1., 0.);
 }`;
 
+// The noises of the ground, drawn once. Working them out again for every pixel took almost half of the time the ground needs. SLOW: 256 m, mirrored beyond.
+// FAST: 32 m that repeat; every octave fits in a whole number of times, so there is no seam.
+const SLOW = `${NOISE} void main() { vec2 P = vUv * 256. - 128.; gl_FragColor = vec4(fbm(P * .13 + 5.), fbm(P * .13 + 40.), fbm(P * .055 + 11.), fbm(P * .31 + 3.)); }`;
+const FAST = `${NOISE} float ring(vec2 p, float n, float s) { p *= n; vec2 i = floor(p), f = fract(p), j = mod(i + 1., n); f = f * f * (3. - 2. * f); return mix(mix(h12(i + s), h12(vec2(j.x, i.y) + s), f.x), mix(h12(vec2(i.x, j.y) + s), h12(j + s), f.x), f.y); }
+  float rings(vec2 p, float s) { return ring(p, 27., s) * .5 + ring(p, 54., s + 100.) * .25 + ring(p, 108., s + 200.) * .125 + ring(p, 216., s + 300.) * .0625; }
+  void main() { gl_FragColor = vec4(rings(vUv, 7.), rings(vUv, 531.), ring(vUv, 99., 911.), ring(vUv, 99., 1207.)); }`;
+function drawn(renderer, fs, frag, size, wrap) { const t = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: wrap, wrapT: wrap }), m = fsq(frag); fs.render(renderer, m, t); renderer.setRenderTarget(null); m.dispose(); return t; }
+
 /** Terrain chunks. Fine 0.5 m grid inside +-104 m (exactly the map's own grid), coarse outside to 300 m. */
 export async function createTerrain(renderer, fs, map, U, G, base, q) {
-  const surf = await packSurfaces(renderer, fs, base, GROUND, q.groundTex, q.aniso), group = new THREE.Group(); group.matrixAutoUpdate = false;
-  const mat = new THREE.ShaderMaterial({ uniforms: { ...U, uGC: { value: surf.color.texture }, uGD: { value: surf.detail.texture }, uW0: { value: G.w0 }, uW1: { value: G.w1 }, uWRect: { value: G.rect }, uTile: { value: GROUND.map(g => g.tile) } }, vertexShader: VERT, fragmentShader: FRAG, defines: { WORLD_TAPS: q.taps } });
+  const surf = await packSurfaces(renderer, fs, base, GROUND, q.groundTex, q.aniso), slow = drawn(renderer, fs, SLOW, q.groundTex * 2, THREE.MirroredRepeatWrapping), fast = drawn(renderer, fs, FAST, 1024, THREE.RepeatWrapping), group = new THREE.Group(); group.matrixAutoUpdate = false;
+  const mat = new THREE.ShaderMaterial({ uniforms: { ...U, uGC: { value: surf.color.texture }, uGD: { value: surf.detail.texture }, uW0: { value: G.w0 }, uW1: { value: G.w1 }, uWRect: { value: G.rect }, uSlow: { value: slow.texture }, uFast: { value: fast.texture }, uTile: { value: GROUND.map(g => g.tile) } }, vertexShader: VERT, fragmentShader: FRAG, defines: { WORLD_TAPS: q.taps } });
   const n = [0, 1, 0], HALF = 104, CH = 26, CN = CH * 2, chunks = [], idx = [1, 2, 4].map(st => { const a = [], W = CN + 1, edge = []; for (let j = 0; j < CN; j += st) for (let i = 0; i < CN; i += st) { const p = j * W + i; a.push(p, p + st * W, p + st, p + st, p + st * W, p + st * W + st); }
     const B = W * W; for (let i = 0; i < CN; i += st) { edge.push([i, i + st, 0], [CN * W + i + st, CN * W + i, 1], [(i + st) * W, i * W, 2], [i * W + CN, (i + st) * W + CN, 3]); } const sk = v => { const x = v % W, y = Math.floor(v / W); return y === 0 ? B + x : y === CN ? B + W + x : x === 0 ? B + 2 * W + y : B + 3 * W + y; }; const sk2 = (v, side) => { const x = v % W, y = Math.floor(v / W); return side === 0 ? B + x : side === 1 ? B + W + x : side === 2 ? B + 2 * W + y : B + 3 * W + y; }; for (const [p, r, side] of edge) a.push(p, r, sk2(p, side), r, sk2(r, side), sk2(p, side)); return new THREE.BufferAttribute(new Uint16Array(a), 1); });
   for (let cz = -HALF; cz < HALF; cz += CH) for (let cx = -HALF; cx < HALF; cx += CH) {
@@ -77,5 +85,5 @@ export async function createTerrain(renderer, fs, map, U, G, base, q) {
     const C = 4, M = 75 * 2, W = M + 1, p = new Float32Array(W * W * 3), nr = new Int8Array(W * W * 4); for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i, x = -300 + i * C, z = -300 + j * C; p[k * 3] = x; p[k * 3 + 1] = map.heightAt(x, z) - (Math.max(Math.abs(x), Math.abs(z)) <= HALF ? 0.12 : 0); p[k * 3 + 2] = z; map.normalAt(x, z, n); nr[k * 4] = n[0] * 127; nr[k * 4 + 1] = n[1] * 127; nr[k * 4 + 2] = n[2] * 127; }
     const pa = new THREE.BufferAttribute(p, 3), na = new THREE.BufferAttribute(nr, 4, true); for (const [x0, z0, x1, z1] of [[0, 0, 150, 49], [0, 101, 150, 150], [0, 49, 49, 101], [101, 49, 150, 101]]) { const a = []; for (let j = z0; j < z1; j++) for (let i = x0; i < x1; i++) { const k = j * W + i; a.push(k, k + W, k + 1, k + 1, k + W, k + W + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('normal', na); g.setIndex(a); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; group.add(m); }
   }
-  return { group, mat, surf, chunks, update(cam, k) { for (const m of chunks) { const c = m.userData.c, d = Math.max(0, cam.position.distanceTo(c.center) - c.radius * 0.8) * k; m.geometry = m.userData.geo[d < q.terrainNear ? 0 : d < q.terrainNear * 2.4 ? 1 : 2]; } }, dispose() { const seen = new Set(); group.traverse(m => { if (m.geometry) seen.add(m.geometry); m.userData.geo?.forEach(g => seen.add(g)); }); seen.forEach(g => g.dispose()); mat.dispose(); surf.dispose(); } };
+  return { group, mat, surf, chunks, update(cam, k) { for (const m of chunks) { const c = m.userData.c, d = Math.max(0, cam.position.distanceTo(c.center) - c.radius * 0.8) * k; m.geometry = m.userData.geo[d < q.terrainNear ? 0 : d < q.terrainNear * 2.4 ? 1 : 2]; } }, dispose() { const seen = new Set(); group.traverse(m => { if (m.geometry) seen.add(m.geometry); m.userData.geo?.forEach(g => seen.add(g)); }); seen.forEach(g => g.dispose()); mat.dispose(); surf.dispose(); slow.dispose(); fast.dispose(); } };
 }
