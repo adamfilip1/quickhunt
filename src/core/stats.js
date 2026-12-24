@@ -3,7 +3,7 @@
 import { count, trouble, note } from './count.js';
 import { PHASE } from './config.js';
 import { P, ST, D } from './match.js';
-import { SPECIES, BALANCE } from '../animals/species.js';
+import { SPECIES, edition } from '../animals/species.js';
 import { keep, step } from './record.js';
 
 const seen = new Set(), first = k => !seen.has(k) && !!seen.add(k);
@@ -16,10 +16,10 @@ export function phase(s, m, { frame = 0, quality = '' } = {}) {
   if (m.ph === PHASE.PICK && m.r === 0 && first(m.id + ':start') && host) { count(together ? 'hra/s-kamarady' : 'hra/sam-s-boty', together ? 'Začala hra s kamarády' : 'Začala hra jednoho člověka s boty', true); count('lidi-ve-hre/' + real, 'Hru začalo: ' + people(real), true); }
   if (m.ph === PHASE.RESULT && m.S && first(m.id + ':' + m.r)) {
     const [secs, whys, points] = m.S, isBot = id => !!m.P.find(r => r[P.ID] === id)?.[P.BOT], rifles = bots => m.P.filter(r => !!r[P.BOT] === bots && !m.Y.includes(r[P.ID]) && r[P.ST] !== ST.AWAY).length, hunted = rifles(false) > 0;
-    keep(m.Y.map((id, i) => ({ id, i, sp: SPECIES[m.SP[i]] })).filter(q => q.sp && whys[q.i] !== 2 && !isBot(q.id)).map(({ id, i, sp }) => [`${m.id}:${m.r}:${i}`, Math.round(Date.now() / 60000), BALANCE, sp.id, secs[i], whys[i] === 0 ? 1 : 0, m.o.huntSeconds, rifles(false), rifles(true), points.find(r => r[0] === id)?.[1] || 0, m.Y.length, m.OO[i].map(o => SPECIES[o]?.id).join(' ')]));
+    keep(m.Y.map((id, i) => ({ id, i, sp: SPECIES[m.SP[i]] })).filter(q => q.sp && whys[q.i] !== 2 && !isBot(q.id)).map(({ id, i, sp }) => [`${m.id}:${m.r}:${i}`, Math.round(Date.now() / 60000), edition(sp), sp.id, secs[i], whys[i] === 0 ? 1 : 0, m.o.huntSeconds, rifles(false), rifles(true), points.find(r => r[0] === id)?.[1] || 0, m.Y.length, m.OO[i].map(o => SPECIES[o]?.id).join(' ')]));
     if (host) {
       if (m.Y.length > 1) count('vic-zvirat-najednou/' + m.Y.length, 'Kolo s víc zvířaty najednou', true);
-      m.Y.forEach((id, i) => { const why = whys[i], sp = SPECIES[m.SP[i]]; count('kolo/' + ['prezilo', 'zastreleno', 'odesel'][why], ['Kolo: zvíře přežilo', 'Kolo: zvíře dostali', 'Kolo: hráč se zvířetem odešel'][why], true); if (!sp || why === 2 || isBot(id)) return; const [k, t] = step(secs[i], why === 0), at = `zvire${hunted ? '' : '-proti-botum'}/v${BALANCE}/`, who = hunted ? '' : ' (stříleli jen boti)'; count(at + sp.id + '/kol', `${sp.name}: odehraná kola${who}`, true); count(at + sp.id + '/' + k, `${sp.name} ${t}${who}`, true); if (hunted) for (const o of m.OO[i]) if (SPECIES[o]) count(at + SPECIES[o].id + '/nabidnuto', `${SPECIES[o].name}: byl na výběr`, true); });
+      m.Y.forEach((id, i) => { const why = whys[i], sp = SPECIES[m.SP[i]]; count('kolo/' + ['prezilo', 'zastreleno', 'odesel'][why], ['Kolo: zvíře přežilo', 'Kolo: zvíře dostali', 'Kolo: hráč se zvířetem odešel'][why], true); if (!sp || why === 2 || isBot(id)) return; const [k, t] = step(secs[i], why === 0), at = q => `zvire${hunted ? '' : '-proti-botum'}/v${edition(q)}/${q.id}/`, who = hunted ? '' : ' (stříleli jen boti)'; count(at(sp) + 'kol', `${sp.name}: odehraná kola${who}`, true); count(at(sp) + k, `${sp.name} ${t}${who}`, true); if (hunted) for (const o of m.OO[i]) if (SPECIES[o]) count(at(SPECIES[o]) + 'nabidnuto', `${SPECIES[o].name}: byl na výběr`, true); });
       for (const d of m.D) count(m.P.some(r => r[P.BOT] && (r[P.ID] === d[D.A] || r[P.ID] === d[D.B])) ? 'duel/s-botem' : 'duel/dva-lide', 'Duel v gulagu', true);
     }
     if (frame > 0) { const fps = 1000 / frame; count(`plynulost/${fps < 25 ? 'pod-25' : fps < 40 ? '25-40' : fps < 55 ? '40-55' : '55-a-vic'}/${quality}`, 'Snímky za sekundu a kvalita obrazu'); }

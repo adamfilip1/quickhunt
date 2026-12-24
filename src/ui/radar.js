@@ -16,7 +16,7 @@ export function createRadar() {
     q.fillStyle = 'rgba(124,160,172,.5)'; q.beginPath(); q.arc(at(map.pond.x), at(map.pond.z), map.pond.r * S, 0, 7); q.fill();
     q.fillStyle = 'rgba(118,146,92,.85)'; for (const b of map.bushes) { q.beginPath(); q.arc(at(b.x), at(b.z), Math.max(1.4, b.r * 0.85 * S), 0, 7); q.fill(); }
     for (const l of map.logs) { q.beginPath(); q.moveTo(at(l.a.x), at(l.a.z)); q.lineTo(at(l.b.x), at(l.b.z)); q.lineWidth = Math.max(2, l.r * 2.2 * S); q.strokeStyle = '#9c8260'; q.stroke(); }
-    q.fillStyle = '#aeb5ac'; for (const r of map.rocks) { q.save(); q.translate(at(r.x), at(r.z)); q.rotate(-r.yaw); q.beginPath(); q.ellipse(0, 0, Math.max(1.6, r.rx * S), Math.max(1.6, r.rz * S), 0, 0, 7); q.fill(); q.restore(); }
+    q.fillStyle = '#aeb5ac'; for (const { ring } of map.rocks) { if (!ring) continue; q.beginPath(); for (let i = 0; i < ring.length; i += 2) q.lineTo(at(ring[i]), at(ring[i + 1])); q.fill(); }
     q.fillStyle = '#e2d9c4'; for (const t of map.trees) if (t.inPlay) { q.beginPath(); q.arc(at(t.x), at(t.z), Math.max(1.5, t.r * 1.5 * S), 0, 7); q.fill(); }
     q.restore();
   }

@@ -23,7 +23,8 @@ class Asset {
     const base = { n, pos: new Float32Array(n * 3), uv: new Float32Array(n * 2), bi: Uint8Array.from(m.bi), bw: Uint8Array.from(m.bw), fur: Uint8Array.from(m.fur || new Array(n).fill(0)), ao: Uint8Array.from(m.ao || new Array(n).fill(255)), gl: Uint8Array.from(m.gl || new Array(n).fill(0)), idx: Uint32Array.from(m.idx) };
     for (let i = 0; i < n * 3; i++) base.pos[i] = m.pos[i] * S[i % 3] + O[i % 3]; for (let i = 0; i < n * 2; i++) base.uv[i] = m.uv[i] * uS[i & 1] + uO[i & 1];
     weld(base); normals(base); if (m.nor && !j.sub) seamNormals(base, m.nor);
-    this.skeleton(j); this.clips = {}; for (const k in j.clips || {}) this.clips[k] = this.clip(j.clips[k], k); this.flip = false;
+    this.skeleton(j); this.clips = {}; { const c = j.clips?.idle || j.clips?.walk || Object.values(j.clips || {})[0], rt = c?.rt || [], y0 = this.bones[0].pos.y; let y = 0; for (let f = 1; f < rt.length; f += 3) y += rt[f] / 1000 / (rt.length / 3); this.above = !!c?.abs || (rt.length > 0 && Math.abs(y) >= Math.abs(y - y0)); } // is the root in the clips given from the ground (true) or from where it rests? One answer for the whole file, asked of the calmest clip: a high hop looks like either
+    for (const k in j.clips || {}) this.clips[k] = this.clip(j.clips[k], k); this.flip = false;
     if (!m.ao) bakeSimpleAO(base); flow(base, this); this.base = base; this.fine = j.sub ? subdivide(base) : null; this.lodIdx = (j.lod || []).map(l => Uint32Array.from(l.idx)); this.parts = decodeParts(j.parts || [], S);
     this.eyes = j.eyes || []; let top = 0; const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < n * 3; i++) { const v = base.pos[i], k = i % 3; if (v < b[k]) b[k] = v; if (v > b[k + 3]) b[k + 3] = v; } for (const p of this.parts) for (let i = 1; i < p.pos.length; i += 3) top = Math.max(top, p.pos[i]);
     this.box = b; this.height = Math.max(b[4], top) - Math.max(0, Math.min(b[1], 0)); this.geo = {}; this.feet = j.feet || this.findFeet(); this.tris = [this.fine || base, base].map(g => g.idx.length / 3);
@@ -41,7 +42,7 @@ class Asset {
     if (!this.aligned) for (let f = 0; f < F; f++) { for (let b = 0; b < B; b++) { const o = (f * B + b) * 4, p = this.bones[b].parent; a.set(c.q[o] * s, c.q[o + 1] * s, c.q[o + 2] * s, c.q[o + 3] * s).normalize(); w[b].copy(a); if (p >= 0) w[b].premultiply(w[p]); }
       for (let b = 0; b < B; b++) { const o = (f * B + b) * 4, p = this.bones[b].parent; a.copy(w[b]).multiply(r.copy(this.restQ[b]).invert()); if (p >= 0) a.premultiply(r.copy(w[p]).multiply(new Q().copy(this.restQ[p]).invert()).invert()); q[o] = a.x; q[o + 1] = a.y; q[o + 2] = a.z; q[o + 3] = a.w; } }
     for (let i = 0; i < q.length; i += 4) { const l = 1 / (Math.hypot(q[i], q[i + 1], q[i + 2], q[i + 3]) || 1); q[i] *= l; q[i + 1] *= l; q[i + 2] *= l; q[i + 3] *= l; }
-    const rt = c.rt || [], root = this.bones[0].pos; let my = 0; for (let f = 0; f < F; f++) my += (rt[f * 3 + 1] || 0) / 1000 / F; const rel = !c.abs && (!rt.length || Math.abs(my) < Math.abs(my - root.y)); // offsets from the rest position, or absolute?
+    const rt = c.rt || [], root = this.bones[0].pos, rel = !rt.length || !this.above;
     for (let i = 0; i < F * 3; i++) t[i] = (rt[i] || 0) / 1000 + (rel ? root.getComponent(i % 3) : 0);
     return { name, n: F, dur: c.dur || F / 20, loop: c.loop !== false, stride: c.stride || 0, q, t };
   }

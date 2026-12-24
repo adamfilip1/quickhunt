@@ -36,6 +36,7 @@ export class Poser {
     const hind = this.legs.filter(l => !l.front), fr = this.legs.filter(l => l.front); this.hip = hind.length ? hind[0].top : this.asset.height * 0.5; this.zH = hind.length ? R[hind[0].ch[0] * 3 + 2] : -0.3; this.sho = fr.length ? fr[0].top : this.hip; this.zF = fr.length ? R[fr[0].ch[0] * 3 + 2] : 0.3;
     let lo = 1e9, hi = -1e9, wide = 0, rear = 1e9; for (let i = 0; i < g.n; i++) { const p = B[g.bi[i * 4]]; if (p.part !== 'body') continue; const x = g.pos[i * 3], y = g.pos[i * 3 + 1]; rear = Math.min(rear, g.pos[i * 3 + 2]); if (g.bw[i * 4] > 140 && !/^[FH][LR]/.test(p.role)) { lo = Math.min(lo, y); hi = Math.max(hi, y); if (!this.asset.clips.fly || !/^wing/.test(p.role)) /* its wings are spread in the file */ wide = Math.max(wide, Math.abs(x)); } }
     this.belly = lo > 1e8 ? this.asset.height * 0.4 : lo; this.back = hi < -1e8 ? this.asset.height * 0.7 : hi; this.half = wide || sp.w / 2; this.rear = rear > 1e8 ? -sp.len / 2 : rear; this.mid = (this.belly + this.back) / 2;
+    { const T = this.tail, e = T[T.length - 1]; let far = 0; this.tailTip = null; if (T.length) for (let i = 0; i < g.n; i++) if (g.bi[i * 4] === e && g.bw[i * 4] > 120) { const q = [0, 1, 2].map(k => g.pos[i * 3 + k] - R[e * 3 + k]), l = Math.hypot(...q); if (l > far) { far = l; this.tailTip = [...q, Math.hypot(...[0, 1, 2].map(k => g.pos[i * 3 + k] - R[T[0] * 3 + k]))]; } } }
     const c = this.asset.clips; this.leg = Math.max(0.05, this.hip); this.gait = { leg: this.leg, walk: c.walk?.stride || sp.len, trot: c.trot?.stride || 0, run: c.run?.stride || (c.walk?.stride || sp.len) * 1.3 }; this.draught = sp.water === 'dive' ? this.back * 0.9 : mix(this.belly, this.back, 0.72);
   }
   roles(B) {
@@ -134,8 +135,14 @@ export class Poser {
       if (cr > 0) this.crouch(cr);
     }
     if (mode) this.act(mode, s, t, at, D, w);
+    if (!dead && act === ACT.MOVE) this.liftTail();
     if (!dead) { this.fk(); this.look(clamp(s.hy || 0, -1.5, 1.5), clamp(s.hp || 0, -0.9, 0.9)); if (talk > 0.01) this.speak(talk); }
     this.fk(); X.breath = dead ? 0 : (0.5 + 0.5 * sin(t * mix(1.7, 5.5, run))) * mix(0.010, 0.016, run) * Math.sqrt(this.asset.height); X.run = dead ? 0 : run; this.finish();
+  }
+  /** A tail does not hang into the ground: it is raised from its root until the tip is free. */
+  liftTail() {
+    const L = this.tail, n = L.length, Q = this.tailTip; if (!Q) return; this.fk(); const e = L[n - 1], W = this.W, P = this.P, b = e * 4;
+    for (let k = 0; k < 6; k++) { const [x, y, z] = Q, X = W[b], Y = W[b + 1], Z = W[b + 2], K = W[b + 3], tx = 2 * (Y * z - Z * y), ty = 2 * (Z * x - X * z), tz = 2 * (X * y - Y * x), low = P[e * 3 + 1] + y + K * ty + Z * tx - X * tz, back = P[L[0] * 3 + 2] - (P[e * 3 + 2] + z + K * tz + X * ty - Y * tx); if (low > -0.01) return; const a = Math.min(0.5, -low / Math.max(back, 0.3 * Q[3])) / n; for (const i of L) this.turn(i, 0, a); for (const i of L) this.one(i); }
   }
   /** lowers the body with the feet planted, neck stretched forward */
   crouch(k) {

@@ -65,7 +65,7 @@ a { color: var(--chalk); text-underline-offset: 3px; }
 </main>
 <div class="tip" id="tip" hidden></div>
 <script type="module">
-import { SPECIES, SPECIES_BY_ID, BALANCE } from './src/animals/species.js'; import { rounds, STEPS } from './src/core/record.js';
+import { SPECIES, SPECIES_BY_ID, BALANCE, edition } from './src/animals/species.js'; import { rounds, STEPS } from './src/core/record.js';
 const $ = id => document.getElementById(id), h = (t, a = {}, ...kids) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) if (k === 'on') for (const [n, f] of Object.entries(v)) e.addEventListener(n, f); else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v); e.append(...kids.filter(x => x !== null && x !== undefined && x !== false)); return e; };
 const Q = new URLSearchParams(location.search), COUNTER = location.hostname === 'localhost' ? Q.get('counter') : 'https://huntandshoot.goatcounter.com/counter/';
 const S = { from: 'mine', shot: 'people', when: 'now', sort: 'sec', up: false }, LIVE = SPECIES.filter(s => !s.off), MIN = 6, FULL = 60;
@@ -74,14 +74,14 @@ const kol = n => n === 1 ? 'kolo' : n > 1 && n < 5 ? 'kola' : 'kol', num = (v, d
 // ---- the numbers: { id: { n, sec (sum), sq (sum of squares), lived, half, pts, seen (times offered), steps: { name: n } } }
 const blank = () => ({ n: 0, sec: 0, sq: 0, lived: 0, half: 0, pts: 0, seen: 0, steps: {} });
 function mine() {
-  const A = {}, at = id => A[id] ||= blank(); for (const [, , ver, id, sec, lived, , people, , pts, , offered] of rounds()) { if (S.when === 'now' && ver !== BALANCE) continue; if ((people > 0) !== (S.shot === 'people')) continue;
+  const A = {}, at = id => A[id] ||= blank(); for (const [, , ver, id, sec, lived, , people, , pts, , offered] of rounds()) { if (S.when === 'now' && ver !== edition(SPECIES_BY_ID[id])) continue; if ((people > 0) !== (S.shot === 'people')) continue;
     const a = at(id), t = lived ? STEPS.at(-1) : STEPS[Math.min(STEPS.length - 2, Math.floor(sec / 10))]; a.n++; a.sec += sec; a.sq += sec * sec; a.lived += lived; a.half += sec >= 30 ? 1 : 0; a.pts += pts; a.steps[t[0]] = (a.steps[t[0]] || 0) + 1; for (const o of String(offered || '').split(' ')) if (o) at(o).seen++; } return A; }
 /** The counter answers one number per question, so ask only for animals that have been played, a few at a time, and remember the answers for a while. */
 const asked = new Map(); async function ask(path) { if (asked.has(path)) return asked.get(path); const p = (async () => { for (let i = 0; i < 4; i++) { const r = await fetch(COUNTER + path + '.json'); if (r.status === 429) { await new Promise(q => setTimeout(q, 1500 * (i + 1))); continue; } if (r.status === 403) throw new Error('locked'); if (r.status === 404) return 0; const j = await r.json(); return +String(j.count).replace(/\D/g, '') || 0; } throw new Error('busy'); })(); asked.set(path, p); p.catch(() => asked.delete(path)); return p; }
 async function many(list, f, width = 6) { const L = [...list]; await Promise.all(Array.from({ length: width }, async () => { while (L.length) await f(L.shift()); })); }
 async function everybody() {
-  const A = {}, root = `zvire${S.shot === 'people' ? '' : '-proti-botum'}/v${BALANCE}/`; await many(LIVE, async s => { const n = await ask(root + s.id + '/kol'), seen = S.shot === 'people' ? await ask(root + s.id + '/nabidnuto') : 0; if (!n && !seen) return; const a = A[s.id] = blank(); a.n = n; a.seen = seen; }); 
-  await many(Object.keys(A).filter(id => A[id].n), async id => { const a = A[id], got = await Promise.all(STEPS.map(t => ask(root + id + '/' + t[0]))); let n = 0; STEPS.forEach((t, i) => { const k = got[i]; if (!k) return; n += k; a.steps[t[0]] = k; a.sec += k * t[2]; a.sq += k * t[2] * t[2]; if (t[2] >= 30) a.half += k; if (i === STEPS.length - 1) a.lived = k; }); a.n = n || a.n; a.pts = a.sec * (SPECIES_BY_ID[id]?.pps || 0); }); return A; }
+  const A = {}, root = id => `zvire${S.shot === 'people' ? '' : '-proti-botum'}/v${edition(SPECIES_BY_ID[id])}/${id}/`; await many(LIVE, async s => { const n = await ask(root(s.id) + 'kol'), seen = S.shot === 'people' ? await ask(root(s.id) + 'nabidnuto') : 0; if (!n && !seen) return; const a = A[s.id] = blank(); a.n = n; a.seen = seen; }); 
+  await many(Object.keys(A).filter(id => A[id].n), async id => { const a = A[id], got = await Promise.all(STEPS.map(t => ask(root(id) + t[0]))); let n = 0; STEPS.forEach((t, i) => { const k = got[i]; if (!k) return; n += k; a.steps[t[0]] = k; a.sec += k * t[2]; a.sq += k * t[2] * t[2]; if (t[2] >= 30) a.half += k; if (i === STEPS.length - 1) a.lived = k; }); a.n = n || a.n; a.pts = a.sec * (SPECIES_BY_ID[id]?.pps || 0); }); return A; }
 
 // ---- what it means
 function table(A) {

@@ -1,5 +1,6 @@
 // The hollow: terrain, everything solid in it, and every question the game asks about it (heights, rays, line of sight, collisions).
 // Pure JavaScript, no three.js, runs in Node too. Only + - * / and Math.sqrt are used to build it, so every player computes exactly the same place.
+import { hitStone, ringStone, farStone, setRing, pushOut } from './stone.js';
 
 const KINDS = ['fir', 'beech', 'birch', 'oak', 'dead'];
 /** Proportions of a tree by kind: trunk radius at 1 m, crown radius and height of the lowest branches, all relative to its height. */
@@ -43,8 +44,8 @@ export function buildMap(J) {
 
   // -- things
   const mkTree = ([k, x, z, h, yaw], id) => { const kind = KINDS[k], S = TREE_SHAPE[kind]; return { id, kind, x, z, y: heightAt(x, z), h, yaw, s: h / 20, r: S.r * h, crownR: S.cr * h, crownY: S.cy * h, inPlay: x * x + z * z < (playR + 6) * (playR + 6) }; }, trees = J.trees.map(mkTree);
-  const mkRock = ([kind, x, z, rx, ry, rz, c, sn], id) => ({ id, kind, x, z, y: heightAt(x, z) + ry * 0.35, rx, ry, rz, c, sn, yaw: Math.atan2(sn, c) }), rocks = J.rocks.map(mkRock);
-  const mkLog = ([x, z, len, r, ux, uz], id) => { const ax = x - ux * len / 2, az = z - uz * len / 2, bx = x + ux * len / 2, bz = z + uz * len / 2; const a = { x: ax, y: heightAt(ax, az) + r * 0.72, z: az }, b = { x: bx, y: heightAt(bx, bz) + r * 0.72, z: bz }; return { id, x, z, y: (a.y + b.y) / 2, len, r, yaw: Math.atan2(ux, uz), a, b }; }, logs = J.logs.map(mkLog);
+  const mkRock = ([kind, x, z, rx, ry, rz, c, sn], id) => (x * x + z * z < (playR + 10) * (playR + 10) ? ringStone : farStone)({ id, kind, shape: kind === 'boulder' ? 0 : kind === 'slab' ? 1 : id % 2 ? 2 : 3, x, z, y: heightAt(x, z) + ry * 0.35, rx, ry, rz, c, sn, yaw: Math.atan2(sn, c) }, heightAt), rocks = J.rocks.map(mkRock);
+  const mkLog = ([x, z, len, r, ux, uz], id) => { const ax = x - ux * len / 2, az = z - uz * len / 2, bx = x + ux * len / 2, bz = z + uz * len / 2; const a = { x: ax, y: heightAt(ax, az) + r * 0.72, z: az }, b = { x: bx, y: heightAt(bx, bz) + r * 0.72, z: bz }; return { id, x, z, y: (a.y + b.y) / 2, len, r, yaw: Math.atan2(ux, uz), a, b, ring: null, far: 0 }; }, logs = J.logs.map((l, id) => { const o = mkLog(l, id), px = l[5] * o.r, pz = -l[4] * o.r; return setRing(o, [o.a.x + px, o.a.z + pz, o.b.x + px, o.b.z + pz, o.b.x - px, o.b.z - pz, o.a.x - px, o.a.z - pz]); });
   const mkStump = ([x, z, r, h, yaw], id) => ({ id, x, z, y: heightAt(x, z), r, h, yaw }), stumps = J.stumps.map(mkStump);
   const mkBush = ([kind, x, z, s, yaw], id) => ({ id, kind, x, z, y: heightAt(x, z), s, yaw, r: 0.95 * s, h: 1.5 * s }), bushes = J.bushes.map(mkBush);
   const nests = J.nests.map(([x, z], id) => { const y = heightAt(x, z), l = Math.sqrt(x * x + z * z); return { id, x, y, z, yaw: Math.atan2(-x, -z), eye: { x: x - x / l * 0.55, y: y + 4.6, z: z - z / l * 0.55 } }; });
@@ -56,7 +57,7 @@ export function buildMap(J) {
   const put = (o, x0, z0, x1, z1) => { for (let j = ci(z0); j <= ci(z1); j++) for (let i = ci(x0); i <= ci(x1); i++) (cells[j * W + i] ||= []).push(o); };
   const T_TREE = 1, T_ROCK = 2, T_LOG = 3, T_STUMP = 4, T_BUSH = 5, T_CROWN = 6;
   for (const t of trees) { put({ t: T_TREE, o: t, m: 0 }, t.x - t.r * 1.3, t.z - t.r * 1.3, t.x + t.r * 1.3, t.z + t.r * 1.3); if (t.kind !== 'dead') put({ t: T_CROWN, o: t, m: 0 }, t.x - t.crownR, t.z - t.crownR, t.x + t.crownR, t.z + t.crownR); }
-  for (const r of rocks) { const R = Math.max(r.rx, r.rz); put({ t: T_ROCK, o: r, m: 0 }, r.x - R, r.z - R, r.x + R, r.z + R); }
+  for (const r of rocks) { const R = Math.max(r.far, 1.6 * Math.max(r.rx, r.rz)); put({ t: T_ROCK, o: r, m: 0 }, r.x - R, r.z - R, r.x + R, r.z + R); }
   for (const l of logs) put({ t: T_LOG, o: l, m: 0 }, Math.min(l.a.x, l.b.x) - l.r, Math.min(l.a.z, l.b.z) - l.r, Math.max(l.a.x, l.b.x) + l.r, Math.max(l.a.z, l.b.z) + l.r);
   for (const s of stumps) put({ t: T_STUMP, o: s, m: 0 }, s.x - s.r, s.z - s.r, s.x + s.r, s.z + s.r);
   for (const b of bushes) put({ t: T_BUSH, o: b, m: 0 }, b.x - b.r, b.z - b.r, b.x + b.r, b.z + b.r);
@@ -66,11 +67,14 @@ export function buildMap(J) {
   const N = [0, 1, 0];
   const cyl = (cx, cz, R, ox, oz, dx, dz) => { const A = dx * dx + dz * dz; if (A < 1e-12) return -1; const ex = ox - cx, ez = oz - cz, B = ex * dx + ez * dz, C = ex * ex + ez * ez - R * R, D = B * B - A * C; if (D < 0) return -1; const t = (-B - Math.sqrt(D)) / A; return t; };
   const ell = (cx, cy, cz, rx, ry, rz, c, s, ox, oy, oz, dx, dy, dz) => { const ex = ox - cx, ey = (oy - cy) / ry, ez = oz - cz; const px = (ex * c - ez * s) / rx, pz = (ex * s + ez * c) / rz, qx = (dx * c - dz * s) / rx, qy = dy / ry, qz = (dx * s + dz * c) / rz; const A = qx * qx + qy * qy + qz * qz, B = px * qx + ey * qy + pz * qz, C = px * px + ey * ey + pz * pz - 1, D = B * B - A * C; if (D < 0) return -1; const t = (-B - Math.sqrt(D)) / A; if (t < 0) return C < 0 ? 0 : -1; const hx = (px + qx * t) / rx, hy = (ey + qy * t) / ry, hz = (pz + qz * t) / rz, nx = hx * c + hz * s, nz = -hx * s + hz * c, l = Math.sqrt(nx * nx + hy * hy + nz * nz); N[0] = nx / l; N[1] = hy / l; N[2] = nz / l; return t; };
-  const capsule = (a, b, R, ox, oy, oz, dx, dy, dz) => { const bax = b.x - a.x, bay = b.y - a.y, baz = b.z - a.z, oax = ox - a.x, oay = oy - a.y, oaz = oz - a.z; const baba = bax * bax + bay * bay + baz * baz, bard = bax * dx + bay * dy + baz * dz, baoa = bax * oax + bay * oay + baz * oaz, rdoa = dx * oax + dy * oay + dz * oaz, oaoa = oax * oax + oay * oay + oaz * oaz; let A = baba - bard * bard, B = baba * rdoa - baoa * bard, C = baba * oaoa - baoa * baoa - R * R * baba, h = B * B - A * C, t = -1, y = 0; if (h >= 0 && A > 1e-9) { t = (-B - Math.sqrt(h)) / A; y = baoa + t * bard; if (y <= 0 || y >= baba) { const e = y <= 0 ? a : b, cx = ox - e.x, cy = oy - e.y, cz = oz - e.z; B = dx * cx + dy * cy + dz * cz; C = cx * cx + cy * cy + cz * cz - R * R; h = B * B - C; if (h < 0) return -1; t = -B - Math.sqrt(h); y = y <= 0 ? 0 : baba; } } else return -1; const k = y / baba, px = ox + dx * t - a.x - bax * k, py = oy + dy * t - a.y - bay * k, pz = oz + dz * t - a.z - baz * k, l = Math.sqrt(px * px + py * py + pz * pz) || 1; N[0] = px / l; N[1] = py / l; N[2] = pz / l; return t; };
+  /** A trunk lying on the ground: a tube with flat ends, as it is drawn. */
+  const tube = (a, b, R, ox, oy, oz, dx, dy, dz) => { let ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z; const L = Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= L; uy /= L; uz /= L; const ex = ox - a.x, ey = oy - a.y, ez = oz - a.z, eu = ex * ux + ey * uy + ez * uz, du = dx * ux + dy * uy + dz * uz, px = ex - ux * eu, py = ey - uy * eu, pz = ez - uz * eu, qx = dx - ux * du, qy = dy - uy * du, qz = dz - uz * du, A = qx * qx + qy * qy + qz * qz, B = px * qx + py * qy + pz * qz, C = px * px + py * py + pz * pz - R * R, D = B * B - A * C; if (C < 0 && eu > 0 && eu < L) return 0; if (D < 0) return -1;
+    if (A > 1e-9 && C >= 0) { const t = (-B - Math.sqrt(D)) / A, y = eu + du * t; if (t >= 0 && y >= 0 && y <= L) { const k = 1 / R; N[0] = (px + qx * t) * k; N[1] = (py + qy * t) * k; N[2] = (pz + qz * t) * k; return t; } } if (Math.abs(du) < 1e-9) return -1;
+    const s = du > 0 ? -1 : 1, t = ((s < 0 ? 0 : L) - eu) / du, hx = px + qx * t, hy = py + qy * t, hz = pz + qz * t; if (t < 0 || hx * hx + hy * hy + hz * hz > R * R) return -1; N[0] = ux * s; N[1] = uy * s; N[2] = uz * s; return t; };
   const hitOne = (e, ox, oy, oz, dx, dy, dz, soft) => { const o = e.o; switch (e.t) {
     case T_TREE: { let R = o.r, t = -1; for (let k = 0; k < 3; k++) { t = cyl(o.x, o.z, R, ox, oz, dx, dz); if (t < 0) return -1; const f = (oy + dy * t - o.y) / o.h; if (f < -0.08 || f > 0.9) return -1; R = o.r * (f < 0.03 ? 1.22 - f * 7.3 : 1 - 0.72 * f); } N[0] = (ox + dx * t - o.x) / R; N[1] = 0; N[2] = (oz + dz * t - o.z) / R; return t; }
-    case T_ROCK: return ell(o.x, o.y, o.z, o.rx, o.ry, o.rz, o.c, o.sn, ox, oy, oz, dx, dy, dz);
-    case T_LOG: return capsule(o.a, o.b, o.r, ox, oy, oz, dx, dy, dz);
+    case T_ROCK: return hitStone(o, ox, oy, oz, dx, dy, dz, N);
+    case T_LOG: return tube(o.a, o.b, o.r, ox, oy, oz, dx, dy, dz);
     case T_STUMP: { let t = cyl(o.x, o.z, o.r, ox, oz, dx, dz); const top = o.y + o.h; if (t >= 0) { const y = oy + dy * t; if (y <= top && y > o.y - 0.4) { N[0] = (ox + dx * t - o.x) / o.r; N[1] = 0; N[2] = (oz + dz * t - o.z) / o.r; return t; } } if (dy < 0 && oy > top) { t = (top - oy) / dy; const x = ox + dx * t - o.x, z = oz + dz * t - o.z; if (x * x + z * z < o.r * o.r) { N[0] = 0; N[1] = 1; N[2] = 0; return t; } } return -1; }
     case T_BUSH: return soft ? ell(o.x, o.y + o.h * 0.42, o.z, o.r * 0.78, o.h * 0.5, o.r * 0.78, 1, 0, ox, oy, oz, dx, dy, dz) : -1;
     case T_CROWN: { if (!soft) return -1; if (o.kind === 'fir') { let b = -1, n0 = 0, n1 = 1, n2 = 0; const H = o.h - o.crownY; for (const [c, q, w] of FIR_CROWN) { const t = ell(o.x, o.y + o.crownY + c * H, o.z, o.crownR * w, q * H, o.crownR * w, 1, 0, ox, oy, oz, dx, dy, dz); if (t >= 0 && (b < 0 || t < b)) { b = t; n0 = N[0]; n1 = N[1]; n2 = N[2]; } } N[0] = n0; N[1] = n1; N[2] = n2; return b; } const cy = o.y + (o.crownY + o.h) / 2; return ell(o.x, cy, o.z, o.crownR * 0.88, (o.h - o.crownY) / 2, o.crownR * 0.88, 1, 0, ox, oy, oz, dx, dy, dz); } } return -1; };
@@ -91,11 +95,24 @@ export function buildMap(J) {
   function losClear(ax, ay, az, bx, by, bz, soft = false) { if (soft) { const E = SOFT.end; E.x = bx; E.y = by; E.z = bz; } const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.sqrt(dx * dx + dy * dy + dz * dz); if (l < 0.01) return true; return !raycast(ax, ay, az, dx / l, dy / l, dz / l, l - 0.06, soft ? SOFT : HARD); }
   const SOFT = { soft: true, water: false, end: { x: 0, y: 0, z: 0 } }, HARD = { soft: false, water: false };
 
-  /** Push a walking circle out of everything solid. feetY lets jumping animals pass over low things. */
-  function collide(x, z, radius, feetY = -1e9, step = 0.35) { let hit = false; for (let pass = 0; pass < 2; pass++) { const i0 = ci(x - radius - 2.5), i1 = ci(x + radius + 2.5), j0 = ci(z - radius - 2.5), j1 = ci(z + radius + 2.5); mark++;
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const L = cells[j * W + i]; if (L) for (const e of L) { if (e.m === mark || e.t === T_CROWN || e.t === T_BUSH) continue; e.m = mark; const o = e.o; let cx, cz, R, top; if (e.t === T_LOG) { const dx = o.b.x - o.a.x, dz = o.b.z - o.a.z, k = clamp(((x - o.a.x) * dx + (z - o.a.z) * dz) / (dx * dx + dz * dz), 0, 1); cx = o.a.x + dx * k; cz = o.a.z + dz * k; R = o.r; top = o.a.y + (o.b.y - o.a.y) * k + o.r; } else if (e.t === T_ROCK) { const ex = x - o.x, ez = z - o.z, lx = (ex * o.c - ez * o.sn) / o.rx, lz = (ex * o.sn + ez * o.c) / o.rz, l = Math.sqrt(lx * lx + lz * lz) || 1; const f = 0.93 / Math.sqrt((lx / l) * (lx / l) / 1 + (lz / l) * (lz / l) / 1); cx = o.x; cz = o.z; R = f * Math.sqrt((lx / l * o.rx) * (lx / l * o.rx) + (lz / l * o.rz) * (lz / l * o.rz)); top = o.y + o.ry; } else { cx = o.x; cz = o.z; R = e.t === T_TREE ? o.r * 1.08 : o.r; top = o.y + o.h; }
-          if (feetY > top - step) continue; const ex = x - cx, ez = z - cz, rr = R + radius, d2 = ex * ex + ez * ez; if (d2 < rr * rr) { const d = Math.sqrt(d2) || 0.001; x = cx + ex / d * rr; z = cz + ez / d * rr; hit = true; } } } if (!hit) break; }
-    const l = Math.sqrt(x * x + z * z); if (l > playR) { x *= playR / l; z *= playR / l; hit = true; } return { x, z, hit }; }
+  /** One round of pushing a circle out of whatever it touches: true when it had to move. The new place is in AT. */
+  const AT = [0, 0];
+  function push(x, z, radius, feetY, step, stoneY) { const i0 = ci(x - radius - 0.5), i1 = ci(x + radius + 0.5), j0 = ci(z - radius - 0.5), j1 = ci(z + radius + 0.5); let moved = false; mark++;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const L = cells[j * W + i]; if (L) for (const e of L) { if (e.m === mark || e.t === T_CROWN || e.t === T_BUSH) continue; e.m = mark; const o = e.o;
+        if (e.t === T_ROCK || e.t === T_LOG) { let top = o.top; if (e.t === T_LOG) { const dx = o.b.x - o.a.x, dz = o.b.z - o.a.z; top = o.a.y + (o.b.y - o.a.y) * clamp(((x - o.a.x) * dx + (z - o.a.z) * dz) / (dx * dx + dz * dz), 0, 1) + o.r; } if (e.t === T_LOG ? feetY > top - step : stoneY > top) continue; const p = pushOut(o, x, z, radius); if (p) { x = p[0]; z = p[1]; moved = true; } continue; }
+        if (feetY > o.y + o.h - step) continue; const ex = x - o.x, ez = z - o.z, rr = (e.t === T_TREE ? o.r * 1.08 : o.r) + radius, d2 = ex * ex + ez * ez; if (d2 < rr * rr - 1e-6) { const d = Math.sqrt(d2) || 0.001; x = o.x + ex / d * rr; z = o.z + ez / d * rr; moved = true; } } } AT[0] = x; AT[1] = z; return moved; }
+  /** Push a walking circle out of everything solid. feetY lets jumping animals pass over low things, step is what they simply step over. Stones are different: nobody may ever be inside one, so only feet that really are above it (stoneY) get past. */
+  function collide(x, z, radius, feetY = -1e9, step = 0.35, stoneY = feetY) { let hit = false, moved = false; const edge = () => { const l = Math.sqrt(x * x + z * z); if (l <= playR) return false; x *= (playR - 1e-6) / l; z *= (playR - 1e-6) / l; return true; };
+    for (let pass = 0; pass < 5; pass++) { moved = push(x, z, radius, feetY, step, stoneY); x = AT[0]; z = AT[1]; if (edge()) moved = true; if (!moved) break; hit = true; }
+    if (moved && push(x, z, radius * 0.9, feetY, step, stoneY)) search: for (let d = 0.12; d < 3; d += 0.12) for (let k = 0; k < 16; k++) { const a = RING16[k], qx = x + a[0] * d, qz = z + a[1] * d; if (qx * qx + qz * qz < playR * playR && !push(qx, qz, radius, feetY, step, stoneY)) { x = qx; z = qz; break search; } } // wedged between a stone and a tree, or a stone and the edge of the arena: the nearest place with room for it
+    return { x, z, hit }; }
+  const RING16 = Array.from({ length: 16 }, (_, k) => { const q = [[1, 0], [0.9238795, 0.3826834], [0.7071068, 0.7071068], [0.3826834, 0.9238795]][k % 4], t = k >> 2; return t === 0 ? q : t === 1 ? [-q[1], q[0]] : t === 2 ? [-q[0], -q[1]] : [q[1], -q[0]]; });
+
+  /** The way out for a circle at (x, z) that touches a stone higher than its feet: [dx, dz], or null when there is none. */
+  function offStone(x, z, radius, feetY = -1e9) { const i1 = ci(x + radius), j1 = ci(z + radius); for (let j = ci(z - radius); j <= j1; j++) for (let i = ci(x - radius); i <= i1; i++) { const L = cells[j * W + i]; if (L) for (const e of L) if (e.t === T_ROCK && feetY <= e.o.top) { const p = pushOut(e.o, x, z, radius); if (p) { OUT[0] = p[0] - x; OUT[1] = p[1] - z; return OUT; } } } return null; }
+  /** Top of the stone under a circle, -1e9 when there is none. */
+  function stoneTop(x, z, radius) { let top = -1e9; const L = cells[ci(z) * W + ci(x)]; if (L) for (const e of L) if (e.t === T_ROCK && e.o.top > top && pushOut(e.o, x, z, radius)) top = e.o.top; return top; }
+  const OUT = [0, 0];
 
   // -- ground cover and surfaces on a 1 m grid (looks and gameplay share it)
   const GN = 201, GH = 100, grass = new Float32Array(GN * GN), surf = new Uint8Array(GN * GN), SURF = ['leaf', 'grass', 'mud', 'rock', 'water', 'path'];
@@ -106,7 +123,7 @@ export function buildMap(J) {
   const surfaceAt = (x, z) => SURF[surf[clamp(Math.round(z + GH), 0, GN - 1) * GN + clamp(Math.round(x + GH), 0, GN - 1)]];
 
   const playTrees = trees.filter(t => t.inPlay && t.kind !== 'dead'), climbable = trees.filter(t => t.inPlay);
-  return { id: J.id, playR, raw: J, heightAt, normalAt, grassAt, surfaceAt, trees, rocks, logs, stumps, bushes, nests, pond, inPond, raycast, losClear, collide, path: T.path, stream: T.stream,
+  return { id: J.id, playR, raw: J, heightAt, normalAt, grassAt, surfaceAt, trees, rocks, logs, stumps, bushes, nests, pond, inPond, raycast, losClear, collide, offStone, stoneTop, path: T.path, stream: T.stream,
     /** For tools/bakemap.mjs: build one thing without adding it, and test a ray against it. */
     _tools: { mkTree, mkRock, mkLog, mkStump, mkBush, hit: hitOne, T: { tree: T_TREE, rock: T_ROCK, log: T_LOG, stump: T_STUMP, bush: T_BUSH, crown: T_CROWN }, groundHit },
     /** Nests to use for n snipers. variant changes from round to round; every variant covers the whole hollow already with its first three. */

@@ -8,6 +8,8 @@
 
 /** Raise it by one whenever an animal gets stronger, weaker, bigger or better paid: the statistics (zvirata.html) then start a new page. */
 export const BALANCE = 2;
+/** The same for a single animal: give it rev: 1, then 2 ... and only its own page starts anew. */
+export const edition = s => BALANCE + (s?.rev || 0);
 
 const A = (verb, name, desc, cd = 12, dur = 3, extra = {}) => ({ verb, name, desc, cd, dur, ...extra });
 
@@ -56,7 +58,7 @@ export const SPECIES = [
   { id: 'turtle',   name: 'Turtle',        size: 'small',  hp: 1, pps: 14, bounty: 220, len: 1.28,  h: 0.68, w: 0.96,  grow: 1.6, speed: [0.5, 1.15, 2.1], turn: 2.5, stamina: 6.0, jump: 0,   water: 'dive',  voice: 'turtle',   skin: 'shell', shield: 1, passive: 'The shell also stops a bullet or two while you walk. Then it breaks.', ability: A('shell', 'Rolling stone', 'Tuck in and roll downhill for as long as there is a hill. Nothing gets through.', 15, 0, { rest: 1.6, push: 4.5 }), blurb: 'Slow and steady gets shot at a lot.' },
   { id: 'penguin',  name: 'Penguin',       size: 'small',  hp: 1.5, pps: 11, bounty: 190, len: 0.67,  h: 1.28, w: 0.54,  grow: 1.35, speed: [0.7, 2.7, 5],  turn: 7,   stamina: 5.0, jump: 0.4, water: 'dive',  voice: 'penguin',  ability: A('slide', 'Belly slide', 'Throw yourself at the ground and miss.', 7, 2.6, { mul: 2.9 }), blurb: 'Overdressed.' },
   { id: 'snake',    name: 'Python',        size: 'small',  hp: 1, pps: 9, bounty: 280, len: 4.25,  h: 0.2, w: 0.2, grow: 1.25, speed: [0.8, 3, 5.8],  turn: 6,   stamina: 5.0, jump: 0,   water: 'swim',  voice: 'snake',    ability: A('camo', 'Danger noodle', 'You are a stick for 7 seconds.', 13, 7, { vis: 0.2 }), blurb: 'All neck.' },
-  { id: 'frog',     name: 'Giant frog',    size: 'tiny',   hp: 1, pps: 11, bounty: 280, len: 1,  h: 0.68, w: 0.8,  grow: 2, speed: [0.8, 3.4, 6.2],  turn: 9,   stamina: 4.0, jump: 1.8, water: 'dive',  voice: 'frog',     ability: A('leap', 'Hop off', 'Eight metres of bad decisions.', 4.5, 1.0, { dist: 8, up: 3.0 }), blurb: 'It is Wednesday.' },
+  { id: 'frog',     name: 'Giant frog',    size: 'tiny',   hp: 1, pps: 11, bounty: 280, len: 1,  h: 0.68, w: 0.8,  grow: 2, speed: [0.8, 3.4, 6.2],  turn: 9,   stamina: 4.0, jump: 1.8, water: 'dive',  voice: 'frog',     ability: A('leap', 'Hop off', 'Eight metres of bad decisions.', 4.5, 1.0, { dist: 8, up: 3.0 }), blurb: 'It is Wednesday.', rev: 1 /* it used to run half under the ground */ },
   { id: 'capybara', name: 'Capybara',      size: 'medium', hp: 2, pps: 11, bounty: 190, len: 1.2,  h: 0.7,  w: 0.5,  speed: [0.9, 3.4, 7.4],  turn: 5,   stamina: 5.0, jump: 0.4, water: 'dive',  voice: 'capybara', ability: A('zen', 'Unbothered', 'Sit still for 4 seconds and recover one hit.', 16, 4), blurb: 'Zero enemies. Several snipers.' },
   { id: 'polarbear', name: 'Polar bear',   size: 'large',  hp: 3, pps: 13, bounty: 130,  len: 2.5,  h: 1.55, w: 1.0,  speed: [1, 4.2, 10],  turn: 3.4, stamina: 6.0, jump: 0.6, water: 'swim',  voice: 'bear',     ability: A('storm', 'Whiteout', 'Five seconds of blizzard that travels with you.', 15, 5, { color: 'snow', r: 6.5 }), blurb: 'White fur. Green forest. Great plan.' },
   { off: true, id: 'muskox',   name: 'Musk ox',       size: 'large',  hp: 4, pps: 14, bounty: 100, len: 2.3,  h: 1.5,  w: 0.95, speed: [1.0, 3.6, 8.2],  turn: 3,   stamina: 5.5, jump: 0.4, water: 'slow',  voice: 'bull',     ability: A('cloud', 'Stomp', 'Kick up a dust storm and vanish into it.', 13, 5, { color: 'dust', r: 6 }), blurb: 'A carpet with horns.' },
