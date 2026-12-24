@@ -7,7 +7,7 @@
 // ability.verb is what the prey controller runs; name/desc are shown on the card. key is always SPACE.
 
 /** Raise it by one whenever an animal gets stronger, weaker, bigger or better paid: the statistics (zvirata.html) then start a new page. */
-export const BALANCE = 1;
+export const BALANCE = 2;
 
 const A = (verb, name, desc, cd = 12, dur = 3, extra = {}) => ({ verb, name, desc, cd, dur, ...extra });
 
