@@ -7,7 +7,7 @@ export const PACKS = [
   { id: 'parts', name: 'The toolbox', say: 'All 26 parts. One for each place, on every weapon.', label: '€3.99', kinds: ['part'] },
   { id: 'guns', name: 'Paint and ammunition', say: 'Every ordinary paint and everything that comes out of a barrel.', label: '€4.99', kinds: ['skin', 'shot'] },
   { id: 'hats', name: 'The whole hat rack', say: 'All hats. For all your heads.', label: '€3.99', kinds: ['hat'] },
-  { id: 'all', name: 'Everything, forever', say: 'All of it, and whatever we think of later. Everything except The Universe.', label: '€12.99', kinds: ['gun', 'part', 'skin', 'shot', 'hat'], later: true },
+  { id: 'all', name: 'Everything, forever', say: 'All of this and whatever comes later. All but The Universe.', label: '€12.99', kinds: ['gun', 'part', 'skin', 'shot', 'hat'], later: true },
   { id: 'universe', name: 'The Universe', say: 'We are as surprised as you are.', label: '€49.99', items: ['skin:universe'] },
 ];
 /** What is in a pack. Nothing legendary hides in a bundle. */
