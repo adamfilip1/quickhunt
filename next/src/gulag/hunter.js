@@ -120,10 +120,16 @@ export class Hunter {
     this.wearHat();
   }
   /** Put the hat back on (or take it off with wearHat(false); it then belongs to nobody: add this.hat to a scene and move it). */
-  wearHat(on = true) { this.hatOn = on; if (on) { this.bones[J.Head].add(this.hat); this.hat.position.copy(this.hatHome); this.hat.rotation.set(0, 0, 0); this.hat.scale.setScalar(1); this.hat.visible = true; } else this.hat.removeFromParent(); this.hair.geometry.setDrawRange(0, on ? this.hairOn : this.hairOff); }
+  wearHat(on = true) { this.hatOn = on; if (on) { this.bones[J.Head].add(this.hat); this.hat.position.copy(this.hatHome); this.hat.rotation.set(0, 0, 0); this.hat.scale.setScalar(1); this.hat.visible = true; } else this.hat.removeFromParent(); this.hair.geometry.setDrawRange(0, on && !this.airy ? this.hairOn : this.hairOff); }
 
   /** Something else on the head, about 1 wide with its rim at y = 0 (src/toys/wear.js). size: metres. Without obj: the hat it came with. */
   wear(obj, { size = 0.21, low = 0, hair = false, tilt = -0.1 } = {}) { this.extra?.removeFromParent(); this.extra = obj || null; if (!obj) return this.wearHat(); this.wearHat(false); if (!hair) this.hair.geometry.setDrawRange(0, this.hairOn); obj.position.set(0, this.eyeY + 0.052 - this.rig.rest[J.Head * 3 + 1] - low * size, this.rig.rest[J.LeftEye * 3 + 2] - this.rig.rest[J.Head * 3 + 2] - 0.088); obj.rotation.set(tilt, 0, 0); obj.scale.setScalar(size); this.bones[J.Head].add(obj); }
+
+  /** Like wear(), but the thing takes the place of the hat in everything that people do to hats here: it gets ripped off, bitten, jumped on until it is flat, shot off. Without obj: back to the own one. */
+  lend(obj, { size = 0.21, low = 0, hair = false, tilt = -0.1 } = {}) {
+    if (this.own) { this.hat.removeFromParent(); this.hat = this.own; this.own = null; } this.airy = !!obj && hair;
+    if (obj) { const g = new THREE.Group(), r = this.rig.rest, k = this.hatHome; obj.position.set(-k.x, this.eyeY + 0.052 - r[J.Head * 3 + 1] - low * size - k.y, r[J.LeftEye * 3 + 2] - r[J.Head * 3 + 2] - 0.088 - k.z); obj.rotation.set(tilt, 0, 0); obj.scale.setScalar(size); g.add(obj); g.name = 'hat'; this.own = this.hat; this.hat.removeFromParent(); this.hat = g; } this.wearHat();
+  }
 
   // ---- face
   /** Weight of a face shape ('jawOpen'), a pair ('browDown') or a whole expression ('rage'). */
@@ -155,7 +161,7 @@ export class Hunter {
   /** World position of a joint (after apply and a matrix update). */
   at(joint, out = new THREE.Vector3(), dx = 0, dy = 0, dz = 0) { this.root.updateMatrixWorld(true); return out.set(dx, dy, dz).applyMatrix4(this.bones[J[joint]].matrixWorld); }
   setVisible(v) { this.root.visible = v; }
-  dispose() { this.root.removeFromParent(); this.hat.removeFromParent(); for (const m of [this.skin, this.cloth, this.hair, this.hat]) m.geometry.dispose(); for (const k in this.mat) this.mat[k].dispose(); this.skeleton.dispose(); }
+  dispose() { this.root.removeFromParent(); this.hat.removeFromParent(); for (const m of [this.skin, this.cloth, this.hair, this.own || this.hat]) m.geometry.dispose(); for (const k in this.mat) this.mat[k].dispose(); this.skeleton.dispose(); }
 }
 function matIds(runs, n) { const o = new Float32Array(n); let v = 0; for (const [c, id] of runs) { o.fill(id, v, v + c); v += c; } return o; }
 

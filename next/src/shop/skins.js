@@ -6,7 +6,7 @@ export const skinTime = { value: 0 };
 export const skinNo = id => Math.max(0, SKINS.indexOf(id || ''));
 
 export const SKIN_GLSL = /* glsl */`
-uniform int uSkin; uniform float uSkinT; vec3 sk_glow = vec3(0.), sk_nv = vec3(0., 0., 1.); // sk_glow: light of its own; sk_nv: the normal as the camera sees it, set before skinAt() is called
+uniform int uSkin; uniform float uSkinT, uGlow; vec3 sk_glow = vec3(0.), sk_nv = vec3(0., 0., 1.); // sk_glow: light of its own; sk_nv: the normal as the camera sees it, set before skinAt() is called
 float sk_h(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 vec2 sk_h2(vec2 p){ vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 float sk_n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(sk_h(i), sk_h(i + vec3(1, 0, 0)), f.x), mix(sk_h(i + vec3(0, 1, 0)), sk_h(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(sk_h(i + vec3(0, 0, 1)), sk_h(i + vec3(1, 0, 1)), f.x), mix(sk_h(i + vec3(0, 1, 1)), sk_h(i + vec3(1, 1, 1)), f.x), f.y), f.z); }

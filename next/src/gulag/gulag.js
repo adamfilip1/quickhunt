@@ -26,7 +26,7 @@ export async function createGulag({ renderer, pipeline, audio = null, quality = 
   const getArena = () => arenaP ||= createArena({ renderer, loadAnimal, quality, compile: pipeline.compile ? compile : null }).then(a => { if (dead) { a.dispose(); return a; } arena = a; a.scene.add(P.mesh, M.group, shells.group); return a; }).catch(e => { arenaP = null; throw e; }), getRage = () => rageP ||= createRage({ renderer, audio, quality }).then(r => { rage = r; return r; }).catch(e => { rageP = null; throw e; });   // a failed download may work the next time
   const P = new Particles(420), M = new Marks(), shells = makeShells();
   const keep = new Map(); /** One Hunter per look and corner, reused between cut-scene and duel. */
-  const hunter = async (look, slot) => { const k = slot + ((look | 0) % LOOKS + LOOKS) % LOOKS; if (!keep.has(k)) { const h = new Hunter(await loadHunter(look)); if (keep.has(k)) { h.dispose(); return keep.get(k); } keep.set(k, h); } const h = keep.get(k); h.wear(null); return h; };
+  const hunter = async (look, slot) => { const k = slot + ((look | 0) % LOOKS + LOOKS) % LOOKS; if (!keep.has(k)) { const h = new Hunter(await loadHunter(look)); if (keep.has(k)) { h.dispose(); return keep.get(k); } keep.set(k, h); } const h = keep.get(k); h.wear(null); h.lend(null); return h; };
   let D = null; // running duel: { duel, h:{a,b}, anim, gun, cast, me, ... }
 
   /**
@@ -43,7 +43,7 @@ export async function createGulag({ renderer, pipeline, audio = null, quality = 
 
   // ---------------------------------------------------------------- cut-scene
   async function playRage({ a, b, gapMs = 0, seed = 1, onDone, onCue }) {
-    stop(); const my = ++job; mode = 'rage'; const r = await getRage(), [hA, hB] = await Promise.all([hunter(a.look, 'a'), hunter(b.look, 'b')]); if (my !== job || dead) return; r.start({ hA, hB, a, b, gapMs, seed, onCue: (n, d) => call(onCue, n, d), onDone: () => call(onDone) }); getArena();
+    stop(); const my = ++job; mode = 'rage'; const r = await getRage(), [hA, hB] = await Promise.all([hunter(a.look, 'a'), hunter(b.look, 'b')]); if (my !== job || dead) return; for (const [h, id] of [[hA, a.hat], [hB, b.hat]]) { const q = id && hat(id); if (q) h.lend(q.mesh, q.how); } r.start({ hA, hB, a, b, gapMs, seed, onCue: (n, d) => call(onCue, n, d), onDone: () => call(onDone) }); getArena();
   }
 
   // ---------------------------------------------------------------- duel
@@ -51,7 +51,7 @@ export async function createGulag({ renderer, pipeline, audio = null, quality = 
   async function startDuel(opt) {
     stop(); const my = ++job; mode = 'duel'; const { me = null, a, b, foeBot = null, mods = {}, seed } = opt, hpOf = s => (mods[s] ? mods[s].duelHp : s === me ? mods.duelHp : 0) || 0; const wait = { q: [] }; D = { wait, me };
     const [ar, hA, hB] = await Promise.all([getArena(), hunter(a.look, 'a'), hunter(b.look, 'b')]); if (my !== job || dead) return; const h = { a: hA, b: hB }, gun = {}, anim = {};
-    for (const s of ['a', 'b']) { ar.scene.add(h[s].root); h[s].wearHat(true); h[s].rage = 0; h[s].body.position.set(0, 0, 0); h[s].body.rotation.set(0, 0, 0); h[s].body.scale.set(1, 1, 1); h[s].autoBlink = true; { const q = hat((s === 'a' ? a : b).hat); if (q) h[s].wear(q.mesh, q.how); } gun[s] = createRevolver((s === 'a' ? a : b).skin); h[s].root.add(gun[s].root); anim[s] = new DuelAnim(h[s]); anim[s].turned = 0; }
+    for (const s of ['a', 'b']) { ar.scene.add(h[s].root); h[s].wearHat(true); h[s].rage = 0; h[s].body.position.set(0, 0, 0); h[s].body.rotation.set(0, 0, 0); h[s].body.scale.set(1, 1, 1); h[s].autoBlink = true; { const q = hat((s === 'a' ? a : b).hat); if (q) h[s].lend(q.mesh, q.how); } gun[s] = createRevolver((s === 'a' ? a : b).skin); h[s].root.add(gun[s].root); anim[s] = new DuelAnim(h[s]); anim[s].turned = 0; }
     if (me) { h[me].hair.visible = false; h[me].hat.visible = false; if (h[me].extra) h[me].extra.visible = false; } M.clear(); P.clear(); shells.clear(); ar.setRed(0); ar.react('watch', 0);
     const duel = new Duel({ me, foeBot, hp: { a: hpOf('a'), b: hpOf('b') }, rnd: seed === undefined ? Math.random : seeded(seed), on: { state: x => call(opt.onState, x), foeState: x => call(opt.onFoeState, x), event: e => call(opt.onEvent, e), fx: e => onFx(e), result: r => { play('bellEnd'); call(opt.onResult, r); } } });
     D = { duel, h, gun, anim, me, cast: new Broadcast(cam), endT: 0, shake: 0, count: 4, drip: 1, red: 0, tp: false }; D.cast.cut('crane', null, 3); for (const [f, x] of wait.q) f(x); try { audio?.ambience?.('gulag'); } catch { /* optional */ } play('doorSlam');
