@@ -3,11 +3,12 @@ import { ITEM, PLACE, WELCOME, cleanWear, wages } from './items.js';
 
 const KEY = 'fg-profile', bare = () => ['', '', '', [], ''], dress = w => cleanWear(w) || bare(), blank = () => ({ v: 1, acorns: WELCOME, got: [], on: bare(), seen: [], won: 0, played: 0, best: 0, first: true });
 const FREE = 'gun:grandpa';   // everybody has one
+const GONE = { 'part:yoga': 280 };   // no longer made: whoever has it gets the acorns back
 
 export class Profile {
   /** store: anything with getItem and setItem. */
   constructor(store) { this.store = store; this.subs = new Set(); this.d = this.read(); this.server = null; }
-  read() { try { const d = JSON.parse(this.store?.getItem(KEY) || 'null'); if (d?.v === 1 && Number.isFinite(d.acorns) && Array.isArray(d.got)) return { ...blank(), ...d, acorns: Math.max(0, Math.floor(d.acorns)), got: d.got.filter(k => ITEM[k]), on: dress(d.on) }; } catch { /* broken or forbidden: start again */ } return blank(); }
+  read() { try { const d = JSON.parse(this.store?.getItem(KEY) || 'null'); if (d?.v === 1 && Number.isFinite(d.acorns) && Array.isArray(d.got)) return { ...blank(), ...d, acorns: Math.max(0, Math.floor(d.acorns)) + d.got.reduce((n, k) => n + (GONE[k] || 0), 0), got: d.got.filter(k => ITEM[k]), on: dress(d.on) }; } catch { /* broken or forbidden: start again */ } return blank(); }
   save() { try { this.store?.setItem(KEY, JSON.stringify(this.d)); } catch { /* private window */ } for (const f of this.subs) f(this); }
   on(f) { this.subs.add(f); return () => this.subs.delete(f); }
   get acorns() { return this.d.acorns; }
