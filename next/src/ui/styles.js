@@ -502,7 +502,7 @@ const CSS = `
 .fg-ring circle { fill: none; stroke: currentColor; stroke-width: 5; }
 .fg-ring .is-back { opacity: .28; }
 .fg-ring.is-ready { animation: fg-snap 200ms ease-out both; }
-.fg-pips { position: absolute; left: 50%; top: 50%; display: flex; gap: 5u; transform: translate(30u, 26u); } .fg-pips[hidden] { display: none; } .fg-pips i { width: 7u; height: 19u; border: 1.5px solid var(--chalk); border-radius: 4u 4u 1px 1px; opacity: .55; filter: drop-shadow(0 0 2u rgb(var(--deep))); } .fg-pips i.is-full { background: #e0a13a; border-color: #ffd98a; opacity: 1; }
+.fg-shells { position: absolute; left: 50%; top: 50%; display: flex; gap: 5u; transform: translate(30u, 26u); } .fg-shells[hidden] { display: none; } .fg-shells i { width: 7u; height: 19u; border: 1.5px solid var(--chalk); border-radius: 4u 4u 1px 1px; opacity: .55; filter: drop-shadow(0 0 2u rgb(var(--deep))); } .fg-shells i.is-full { background: #e0a13a; border-color: #ffd98a; opacity: 1; }
 @keyframes fg-snap { from { color: var(--blaze); transform: translate(-50%, -50%) scale(1.22); opacity: 1; } to { color: var(--blaze); opacity: 0; } }
 .fg-dot { width: 5u; height: 5u; background: var(--chalk); box-shadow: 0 0 0 1.5px rgb(var(--deep) / .55); }
 .fg-cross { width: 40u; height: 40u; }
