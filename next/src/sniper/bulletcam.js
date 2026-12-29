@@ -3,7 +3,7 @@
 // Usage: cam.play({...}); while (cam.active) { cam.update(dt); pipeline.render(world.scene, camera, dt, cam.opts); }  Click or space -> cam.skip().
 import { Stars } from './stars.js';
 import * as THREE from 'three';
-import { buildBullet, buildTrail, Tufts, BULLET } from './bullet.js';
+import { buildBullet, buildTrail, Tufts, BULLET, cosmicTrail } from './bullet.js';
 import { ammo } from './ammo.js';
 import { createBulletPass } from './bulletpass.js';
 import { buildRemoteSniper } from './nest.js';
@@ -25,7 +25,7 @@ const where = m => { const a = Math.abs(m.dx), b = Math.abs(m.dy), h = m.dx < 0 
 /** See SPEC 4.6. */
 export function createBulletCam({ world, pipeline, camera, audio = null, ui = null, renderer = null }) {
   const tex = sniperTextures(), U = sharedUniforms(), scene = world.scene, map = world.map; let env = null; const mat = surfaceMaterial({ tex, U, held: true, rush: true, envI: 1.7 }); U.uSunAmt.value = 1; if (world.sunDir) U.uSunL.value.set(world.sunDir.x, world.sunDir.y, world.sunDir.z).normalize();
-  const root = new THREE.Group(), copper = buildBullet(mat), gold = buildBullet(mat, true), trail = buildTrail(), smoke = new Puffs(40, tex, { near: 0.04 }), flash = flashQuad(), tufts = new Tufts(90), bits = new Tufts(46); root.add(copper, gold, trail); root.visible = false; scene.add(root, smoke.mesh, flash, tufts.mesh, bits.mesh); let man = null, stars = null;
+  const root = new THREE.Group(), copper = buildBullet(mat), gold = buildBullet(mat, true), trail = buildTrail(), smoke = new Puffs(40, tex, { near: 0.04 }), flash = flashQuad(), tufts = new Tufts(90), bits = new Tufts(46); root.add(copper, gold, trail); root.visible = false; scene.add(root, smoke.mesh, flash, tufts.mesh, bits.mesh); let man = null, stars = null, plain = trail.material, cosmic = null;
   const pass = createBulletPass(); pipeline.finalPasses.push(pass); const u = pass.u, opts = { exposure: 1, dof: { focus: 1, aperture: 0.016 }, vignette: 0.2, grain: 0.03, bloom: 1 }, focus = { x: 0, y: 0, z: 0, r: 12 };
   let J = null, t0 = 0, spin = 0, keep = null; const props = new Map(), propFor = name => { if (!name) return null; if (!props.has(name)) { const q = ammo(name, m => world.patchMaterial(m)); if (q) { q.mesh.visible = false; root.add(q.mesh); } props.set(name, q); } return props.get(name); };
   const P = V3(), D = V3(), R = V3(), H = V3(), C = V3(), L = V3(), rel = V3(), tmp = V3(), tmp2 = V3(), aim = V3(), cur = V3(), curL = V3(), Q = new THREE.Quaternion(), a2 = new THREE.Vector2(), b2 = new THREE.Vector2(), PO = {};
@@ -81,7 +81,7 @@ export function createBulletCam({ world, pipeline, camera, audio = null, ui = nu
      */
     play({ shot, sim, poseAt = null, animal = null, who = null, final = false, onDone = null, preroll = 0.1 }) {
       if (J) finish(true); const gl = renderer || pipeline.renderer || knownRenderer(); if (!env && gl) { env = makeEnv(gl, { sunDir: world.sunDir || undefined }); mat.envMap = env.texture; mat.needsUpdate = true; } t0 = performance.now(); keep = { fov: camera.fov, near: camera.near };
-      J = { shot, sim, poseAt, animal, who, final, onDone, preroll, tau: 0, tau0: 0, len: [], s: 0, s0: 0.95, s1: 0, keys: null, side: 1, mark: {}, cut: 1, pi: 0 }; J.s = J.s0; copper.visible = !shot.mods?.golden; gold.visible = !copper.visible; J.prop = propFor(shot.mods?.melon ? 'melon' : shot.skin); for (const q of props.values()) if (q) q.mesh.visible = q === J.prop; if (J.prop) { copper.visible = gold.visible = false; if (J.prop.out) audio?.play?.(J.prop.out, { delay: 0.25 }); } spin = 0; smoke.clear(); u.uLineS.value.set(0, 0, 0, 0); u.uLabel.value.set(0, 0, 0, 0); u.uRipple.value.set(0, 0, 0, 0);
+      J = { shot, sim, poseAt, animal, who, final, onDone, preroll, tau: 0, tau0: 0, len: [], s: 0, s0: 0.95, s1: 0, keys: null, side: 1, mark: {}, cut: 1, pi: 0 }; J.s = J.s0; copper.visible = !shot.mods?.golden; gold.visible = !copper.visible; J.prop = propFor(shot.mods?.melon ? 'melon' : shot.skin); for (const q of props.values()) if (q) q.mesh.visible = q === J.prop; if (J.prop) { copper.visible = gold.visible = false; if (J.prop.out) audio?.play?.(J.prop.out, { delay: 0.25 }); } U.uSkin.value = shot.cosmic ? 14 : 0; trail.material = shot.cosmic ? cosmic ||= cosmicTrail(trail) : plain; spin = 0; smoke.clear(); u.uLineS.value.set(0, 0, 0, 0); u.uLabel.value.set(0, 0, 0, 0); u.uRipple.value.set(0, 0, 0, 0);
       man ||= buildRemoteSniper(shot.look | 0, { patchMaterial: world.patchMaterial }); if (!man.root.parent) scene.add(man.root); man.root.visible = false; man.cap?.(); const cap = shot.hat && hat(shot.hat, world.patchMaterial); man.cap = cap ? man.wear(cap) : null;
     },
     skip() { finish(true); },
@@ -140,7 +140,7 @@ export function createBulletCam({ world, pipeline, camera, audio = null, ui = nu
     },
     /** For tests: seconds of the whole clip once the flight is known. */
     get length() { return J?.end || 0; }, get _job() { return J; },
-    dispose() { finish(true); scene.remove(root, smoke.mesh, flash, tufts.mesh, bits.mesh); if (man) { scene.remove(man.root); man.dispose?.(); } for (const m of [copper, gold, trail]) m.geometry.dispose(); /* the props share their geometry with everybody else's */ trail.material.dispose(); mat.dispose(); smoke.dispose(); tufts.dispose(); bits.dispose(); stars?.dispose(); flash.material.dispose(); env?.dispose(); const i = pipeline.finalPasses.indexOf(pass); if (i >= 0) pipeline.finalPasses.splice(i, 1); pass.material.dispose(); pass.dispose(); },
+    dispose() { finish(true); scene.remove(root, smoke.mesh, flash, tufts.mesh, bits.mesh); if (man) { scene.remove(man.root); man.dispose?.(); } for (const m of [copper, gold, trail]) m.geometry.dispose(); /* the props share their geometry with everybody else's */ plain.dispose(); cosmic?.dispose(); mat.dispose(); smoke.dispose(); tufts.dispose(); bits.dispose(); stars?.dispose(); flash.material.dispose(); env?.dispose(); const i = pipeline.finalPasses.indexOf(pass); if (i >= 0) pipeline.finalPasses.splice(i, 1); pass.material.dispose(); pass.dispose(); },
   };
   return api;
 }

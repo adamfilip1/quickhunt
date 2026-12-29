@@ -70,7 +70,7 @@ export function surfaceMaterial({ tex = sniperTextures(), env = null, envI = 1, 
         else if (sn_k == 7) { base = texture2D(tCloth, vec2(.5, .5) + fract(vM / .42) * .5 * .994 + .0015).rgb * (.65 + .7 * base.g); rgh = .92; }
         else if (sn_k == 8) { base *= .72 + .5 * texture2D(tGrain, vM / .05).b * (.7 + .6 * sn_f(vM * 60.)); rgh = .95; }
         else if (sn_k == 4) { rgh = clamp(rgh - .16 * smoothstep(.45, .7, big), .3, 1.); base *= .8 + .5 * big; }
-        if (uSkin > 0 && sn_k != 1 && sn_k != 5 && sn_k != 7 && sn_k != 9) { sk_nv = normalize(vNormal); base = skinAt(vO, normalize(vOn), base, rgh, met); }
+        if (uSkin > 0 && sn_k != 7 && sn_k != 9 && (uSkin == 14 || sn_k != 1 && sn_k != 5)) { sk_nv = normalize(vNormal); base = skinAt(vO, normalize(vOn), base, rgh, met); }
         diffuseColor.rgb = base;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rgh;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = met;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += sk_glow * uGlow;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
