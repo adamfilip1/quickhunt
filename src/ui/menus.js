@@ -94,7 +94,7 @@ export function lobby(ctx) {
     row('Bots fill empty nests', 'bots', toggle(v => put('bots', v), 'Bots')),
     row('Bots shoot', 'botSkill', choice([['easy', 'badly'], ['normal', 'fine'], ['hard', 'well']], v => put('botSkill', v), 'Bot skill')),
     row('Rifle upgrades', 'augments', toggle(v => put('augments', v), 'Rifle upgrades')),
-    row('Own rifle parts from the armory', 'parts', toggle(v => put('parts', v), 'Own rifle parts')),
+    row('Own weapons and parts from the armory', 'parts', toggle(v => put('parts', v), 'Own weapons and parts')),
     row('Gulag for simultaneous hits', 'gulag', toggle(v => put('gulag', v), 'Gulag')),
     row('Animal noises from the microphone', 'voice', toggle(v => put('voice', v), 'Voice')));
 
@@ -115,8 +115,8 @@ export function lobby(ctx) {
     const st = solo ? '' : statusText(d.status); show(status, !!st); text(status, st);
     text(count, ps.length);
     const diff = list(people, ps, p => p.id, () => { const r = h('li.fg-person', null, h('span'), h('b'), h('em'), h('span.is-state'), h('span.fg-person__wear')); r._ic = ''; return r; }, (r, p) => {
-      const [ic, nm, tagEl, state, wear] = r.children, parts = set.parts === false ? [] : p.wear?.[3] || [], ws = parts.join(); if (r._ws !== ws) { r._ws = ws; wear.replaceChildren(...parts.map(x => h('span', { title: `${ITEM['part:' + x].name}: ${ITEM['part:' + x].plus.toLowerCase()}, ${ITEM['part:' + x].minus.toLowerCase()}` }, icon(ITEM['part:' + x].icon)))); } const want = p.isBot ? 'bot' : 'hunter'; if (r._ic !== want) { r._ic = want; ic.replaceChildren(icon(want)); }
-      text(nm, p.name); if (r._king !== p.king) { r._king = p.king; ic.replaceChildren(icon(p.king ? 'crown' : want)); flag(r, 'is-king', !!p.king); } text(tagEl, [p.me && 'you', p.host && 'host', p.king && (p.king > 1 ? `king, ${p.king} times in a row` : 'king of the forest')].filter(Boolean).join(', ')); flag(r, 'is-me', p.me);
+      const [ic, nm, tagEl, state, wear] = r.children, parts = set.parts === false ? [] : p.wear?.[3] || [], gun = ITEM['gun:' + p.wear?.[4]], ws = parts.join() + gun?.id + p.wear?.[1]; if (r._ws !== ws) { r._ws = ws; flag(r, 'is-cosmic', p.wear?.[1] === 'universe'); wear.replaceChildren(...(gun ? [h('i', { title: set.parts === false ? 'Only for show: the armory is closed for this match' : `${gun.plus}. ${gun.minus}` }, gun.name)] : []), ...parts.map(x => h('span', { title: `${ITEM['part:' + x].name}: ${ITEM['part:' + x].plus.toLowerCase()}, ${ITEM['part:' + x].minus.toLowerCase()}` }, icon(ITEM['part:' + x].icon)))); } const want = p.isBot ? 'bot' : 'hunter'; if (r._ic !== want) { r._ic = want; ic.replaceChildren(icon(want)); }
+      text(nm, p.name); if (r._king !== p.king) { r._king = p.king; ic.replaceChildren(icon(p.king ? 'crown' : want)); flag(r, 'is-king', !!p.king); } text(tagEl, [p.me && 'you', p.host && 'host', p.king && (p.king > 1 ? `king \u00d7${p.king}` : 'king')].filter(Boolean).join(', ')); flag(r, 'is-me', p.me);
       const v = set.voice !== false && !p.isBot, dumb = v && !p.mic, s = p.isBot ? 'bot' : dumb ? 'microphone off' : p.host ? '' : p.ready ? 'ready' : 'not ready', k = s + (v ? p.mic : ''); flag(r, 'is-dumb', dumb); if (r._st !== k) { r._st = k; state.replaceChildren(); add(state, s === 'ready' && icon('check'), h(`span${s === 'ready' || dumb ? '' : '.fg-quiet'}`, null, s === 'bot' ? 'born ready' : s), v && h('span.fg-person__mic', { title: p.mic === 'ok' ? 'The microphone works' : p.mic === 'none' ? 'No microphone: this animal talks by itself' : 'Still has to turn on the microphone' }, icon(p.mic === 'ok' ? 'mic' : 'mute'))); }
     });
     if (!first) { if (diff.added.length) ctx.sfx('join'); else if (diff.removed.length) ctx.sfx('leave'); } first = false;

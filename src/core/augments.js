@@ -8,6 +8,7 @@ export const baseMods = () => ({
   hear: 1, early: 0, duelHp: 0, duelPay: 1, talkPay: 0, lead: 0, first: 1, mark: 0, legs: 1, thermal: 0, crows: 0,
   call: 0, trap: 0, flare: 0, strike: 0, meteor: 0, auto: 0,
   melon: 0, air: 1, missPay: 0, photo: 0, tax: 0, hicPay: 0, popPay: 0, bell: 0, bees: 0, banana: 0, piano: 0, disco: 0,
+  twin: 0, pull: 0, dice: 0,   // only from the armory: two barrels, a wheel that pulls to the left, fuzzy dice
 });
 const MUL = new Set(['bolt', 'sway', 'breath', 'speed', 'points', 'head', 'final', 'hear', 'duelPay', 'first', 'legs', 'air']), MAX = new Set(['bounce', 'dmg', 'fan', 'boom', 'slow', 'thermal', 'lead', 'crows', 'mark', 'auto', 'melon']);
 

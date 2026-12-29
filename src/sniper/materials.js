@@ -2,7 +2,7 @@
 // One "surface" material covers steel, anodised aluminium, brass, horn, rubber, leather and cloth: what a triangle is made of is painted
 // per vertex by the modelling kit (geom.js: aCol = colour + occlusion, aSurf = roughness, metalness, wear, kind).
 import * as THREE from 'three';
-import { SKIN_GLSL } from '../shop/skins.js';
+import { SKIN_GLSL, skinTime } from '../shop/skins.js';
 
 const DIR = new URL('../../assets/sniper/', import.meta.url).href;
 let cache = null;
@@ -35,7 +35,7 @@ const AO = /* glsl */`
 reflectedLight.indirectDiffuse *= sn_ao; float sn_nv = saturate(dot(geometryNormal, geometryViewDir)); reflectedLight.indirectSpecular *= saturate(pow(sn_nv + sn_ao, exp2(-16. * material.roughness - 1.)) - 1. + sn_ao); reflectedLight.directDiffuse *= mix(1., sn_ao, .55); reflectedLight.directSpecular *= smoothstep(.0, .55, sn_ao);`;
 
 /** Uniforms that all materials of one user (view, bullet cam...) share. */
-export function sharedUniforms() { return { uSunAmt: { value: 0.85 }, uSnTime: { value: 0 }, uSunL: { value: new THREE.Vector3(0.5, 0.6, 0.3).normalize() }, uRush: { value: 0 }, uRushX: { value: 0 }, uSkin: { value: 0 } }; }
+export function sharedUniforms() { return { uSunAmt: { value: 0.85 }, uSnTime: { value: 0 }, uSunL: { value: new THREE.Vector3(0.5, 0.6, 0.3).normalize() }, uRush: { value: 0 }, uRushX: { value: 0 }, uSkin: { value: 0 }, uSkinT: skinTime, uGlow: { value: 1 } }; }
 
 /**
  * The all-round material. held: lit by dappled sun instead of the world's shadow maps (view model, bullet).
@@ -70,9 +70,9 @@ export function surfaceMaterial({ tex = sniperTextures(), env = null, envI = 1, 
         else if (sn_k == 7) { base = texture2D(tCloth, vec2(.5, .5) + fract(vM / .42) * .5 * .994 + .0015).rgb * (.65 + .7 * base.g); rgh = .92; }
         else if (sn_k == 8) { base *= .72 + .5 * texture2D(tGrain, vM / .05).b * (.7 + .6 * sn_f(vM * 60.)); rgh = .95; }
         else if (sn_k == 4) { rgh = clamp(rgh - .16 * smoothstep(.45, .7, big), .3, 1.); base *= .8 + .5 * big; }
-        if (uSkin > 0 && sn_k != 1 && sn_k != 5 && sn_k != 7 && sn_k != 9) base = skinAt(vO, normalize(vOn), base, rgh, met);
+        if (uSkin > 0 && sn_k != 7 && sn_k != 9 && (uSkin == 14 || sn_k != 1 && sn_k != 5)) { sk_nv = normalize(vNormal); base = skinAt(vO, normalize(vOn), base, rgh, met); }
         diffuseColor.rgb = base;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rgh;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = met;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rgh;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = met;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += sk_glow * uGlow;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec2 dx = dFdx(vM), dy = dFdy(vM); float h0 = sn_height(vM); normal = sn_bump(-vViewPosition, normal, vec2(sn_height(vM + dx) - h0, sn_height(vM + dy) - h0)); }
         if (sn_k == 1) { // engine turning on the bolt: overlapping polished discs, each with its own bow-tie of light
@@ -104,8 +104,8 @@ export function stockMaterial({ tex = sniperTextures(), env = null, envI = 1, U 
       .replace('#include <color_fragment>', `
         sn_m = texture2D(tStockM, vS).rgb; sn_chk = smoothstep(.35, .75, sn_m.r); sn_ao = vAo; vec3 base = texture2D(tStock, vS).rgb; float pore = texture2D(tGrain, vM / .055).r;
         base *= mix(1., smoothstep(.1, .8, pore) * .42 + .66, .8); vec2 dd = sn_dia(vM); float grv = 1. - smoothstep(.0, .42, min(1. - dd.x, 1. - dd.y)); base *= 1. - .5 * grv * sn_chk; base = pow(base, vec3(1.08)) * .92;
-        float rgh = clamp(.60 - .34 * sn_m.g + .22 * (1. - pore) + .16 * sn_chk, .16, 1.), met = 0.; if (uSkin > 0) { base = skinAt(vO, normalize(vOn), base, rgh, met); sn_chk *= .35; } diffuseColor.rgb = base;`)
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = met;')
+        float rgh = clamp(.60 - .34 * sn_m.g + .22 * (1. - pore) + .16 * sn_chk, .16, 1.), met = 0.; if (uSkin > 0) { sk_nv = normalize(vNormal); base = skinAt(vO, normalize(vOn), base, rgh, met); sn_chk *= .35; } diffuseColor.rgb = base;`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = met;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += sk_glow * uGlow;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rgh;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec2 dx = dFdx(vM), dy = dFdy(vM); float h0 = sn_height(vM); normal = sn_bump(-vViewPosition, normal, vec2(sn_height(vM + dx) - h0, sn_height(vM + dy) - h0)); } sn_sunv = sn_sun(vW);`)

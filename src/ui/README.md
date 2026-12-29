@@ -98,6 +98,7 @@ ui.hud({ role: 'sniper',
   scoped, zoom, zooms?,     // zooms default [4,8,12]
   breath /*0..1*/, holding,
   bolt,                     // 0..1, 1 = ready (view.state.boltT as a fraction)
+  barrels?,                 // two barrels: how many are loaded, 0..2. -1 or undefined: no pips
   augments: [id | { id, state?, left?, total?, badge? /*'2/3'*/ }],
   gear: [{ id, key, name, icon, tier?, state, left?, total?, count? }],   // keys at the bottom right: R (next nest), F and G (gadgets), state as below
   clock?: { t, total, marks: [s, s] }, late,         // the hunt on one line with the moments when the rifles get better; late: 0, 1 heat scopes, 2 buckshot
@@ -155,6 +156,11 @@ ui.caption({ title, sub?, tone: 'hit'|'miss'|'blocked'|'final', value?, skip? /*
 | `kit` | `{ id, index }` | choice on `pickKit` |
 | `reroll` | `{}` | R or "Deal again": send new `options` and `rerolls` |
 | `rematch` | `{}` | podium |
+| `bet` | `{ duel, side: 0\|1 }` | the betting slip (`ui.bets(d)`, src/core/bets.js) |
+| `armory` | `{ open }` | title and lobby open it, the armory closes itself |
+| `ware` / `buy` / `wear` / `model` | `{ kind, id, on }` | armory: look at, buy, put on or take off a thing; show the hat on an animal (src/shop/shop.js) |
+| `try` | `{ kind, id }` | armory: a solo hunt with something that is not mine yet (`shop.trial`, forgotten on the title) |
+| `panel` / `signin` / `signout` / `forget` / `pay` | `{ panel }` `{ provider }` `{ pack }` | armory: open or close the account and the till; only with accounts switched on (src/shop/config.js) |
 | `lobby` | `{}` | podium: back to the lobby |
 | `leave` | `{ from: 'lobby'\|'match'\|'podium' }` | |
 | `resume` | `{}` | pause panel closed. Fired by a click or Esc: request pointer lock here (Chrome refuses it for about a second after Esc, keep `locked: false` as the fallback) |

@@ -1,5 +1,5 @@
 // Everything alive in the forest as seen on this screen: the hunted animal, its copies, the snipers in their nests, bullets in the air.
-import { hatOf } from './outfit.js';
+import { hatOf, gunOf } from './outfit.js';
 import { hat, whirl } from '../toys/wear.js';
 import * as THREE from 'three';
 import { ACT } from './config.js';
@@ -72,13 +72,19 @@ export class Stage {
   /** What bullets can hit right now. */
   targets() { const t = []; for (const q of this.slots.values()) { if (q.model && q.state && q.state.act !== ACT.BURROW) t.push(this.target('prey:' + q.owner, 'prey', q.model, q.state)); q.herd.forEach((e, i) => { if (e.model) t.push(this.target(`c:${q.owner}:${i}`, 'decoy', e.model, e.state)); }); } this.pranks?.targets(t); return t; }
 
+  /** A hen on somebody's rifle, twice as big as she is: she is 60 m away. */
+  bird(h, want) {
+    if (!!h.bird !== want) { if (!want) { h.bird.off?.(); h.bird.model?.dispose(); h.bird = null; return; } const b = h.bird = {}; this.loadAnimal('chicken', this.opts()).then(q => { if (h.bird !== b) { q.dispose(); return; } b.model = q; b.off = h.carry?.(q.root); }).catch(() => {}); }
+    const b = h.bird, t = performance.now() / 1000; if (!b?.model || t < b.next) return; b.next = t + 0.05; const q = b.model; q.applyState({ t: 0, x: 0, y: 0, z: 0, yaw: 0, act: 0, v: 0, ph: 0, at: t, vis: 1, hy: Math.sign(Math.sin(t * 0.9)) * 0.7 * Math.abs(Math.sin(t * 0.37)), hp: 0, hang: -1 }, t); q.setDetail(60); q.root.position.set(0, -0.24, 0.52); q.root.rotation.set(0, 0, 0); q.root.scale.setScalar(0.78); q.root.updateMatrixWorld(true);
+  }
   /** The people in the other nests. */
   crew(session, dt, hideId) {
     const m = session.m, aims = this.aimMap = session.aims(this.aimMap); const seen = new Set(); if (!m) return; const cam = this.camera.position;
-    for (const r of m.P) { const id = r[P.ID]; if (id === hideId || r[P.NEST] < 0 || r[P.ST] !== ST.HUNT) continue; seen.add(id); let h = this.hunters.get(id); if (!h || h.nest !== r[P.NEST]) { if (h) this.world.removeDynamic(h.root); h = this.buildRemoteSniper?.(r[P.LOOK], { patchMaterial: m => this.world.patchMaterial(m) }); if (!h) continue; h.nest = r[P.NEST]; h.y = this.map.nests[h.nest].yaw; h.p = -0.1; const n = this.map.nests[h.nest]; h.root.position.set(n.eye.x, n.eye.y, n.eye.z); this.world.addDynamic(h.root); this.hunters.set(id, h); }
+    for (const r of m.P) { const id = r[P.ID]; if (id === hideId || r[P.NEST] < 0 || r[P.ST] !== ST.HUNT) continue; seen.add(id); let h = this.hunters.get(id); if (!h || h.nest !== r[P.NEST]) { if (h) { this.world.removeDynamic(h.root); h.bird?.model?.dispose(); h.bird = null; } h = this.buildRemoteSniper?.(r[P.LOOK], { patchMaterial: m => this.world.patchMaterial(m) }); if (!h) continue; h.nest = r[P.NEST]; h.y = this.map.nests[h.nest].yaw; h.p = -0.1; const n = this.map.nests[h.nest]; h.root.position.set(n.eye.x, n.eye.y, n.eye.z); this.world.addDynamic(h.root); this.hunters.set(id, h); }
       { const want = hatOf(m, id); if ((h.hat ?? null) !== want) { h.off?.(); h.off = null; h.hat = want; if (want) { h.cap = hat(want, this.hatPatch ||= x => this.world.patchMaterial(x)); h.off = h.wear?.(h.cap); } } if (h.off) whirl(h.cap.mesh, dt); }
+      this.bird(h, gunOf(m, id) === 'cluck');
       const a = aims.get(id); if (a) { const k = 1 - Math.exp(-dt * 9); h.y = wrap(h.y + wrap(a[0] - h.y) * k); h.p += (a[1] - h.p) * k; h.aim(h.y, h.p, a[2]); const e = this.map.nests[h.nest].eye, dx = cam.x - e.x, dy = cam.y - e.y, dz = cam.z - e.z, d = Math.hypot(dx, dy, dz), cp = Math.cos(h.p), dot = (Math.sin(h.y) * cp * dx + Math.sin(h.p) * dy + Math.cos(h.y) * cp * dz) / d; h.level = a[2] ? Math.max(0, Math.min(1, (dot - 0.9925) / 0.0072)) : 0; h.dot = dot; } }
-    for (const [id, h] of this.hunters) if (!seen.has(id)) { this.world.removeDynamic(h.root); this.hunters.delete(id); }
+    for (const [id, h] of this.hunters) if (!seen.has(id)) { this.world.removeDynamic(h.root); h.bird?.model?.dispose(); h.bird = null; this.hunters.delete(id); }
   }
 
   /** Somebody else fired: show the streak, the crack and where it lands. */

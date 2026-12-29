@@ -31,11 +31,19 @@ rozhodne mezi posledními dvěma. Vítěz dostane **korunu** a nosí ji i v dal�
 
 ### Zbrojnice
 
-Za každý zápas jsou žaludy: jeden za deset bodů, víc za dobré místo a za tituly (sám proti botům polovina). Kupují se za ně klobouky, vzhledy
-pušky a revolveru, věci, které v záběru za kulkou letí místo kulky, a součástky pušky. Součástky mění, jak puška střílí, a každá za to něco
-bere; na pušku se vejdou dvě a lobby je umí vypnout. Co má kdo koupené, je uložené v jeho prohlížeči.
+Za každý zápas jsou žaludy: jeden za deset bodů, víc za dobré místo a za tituly (sám proti botům polovina). Kupuje se za ně:
 
-Seznam věcí a ceny: `src/shop/items.js`. Klobouky a střely jsou modely v `src/toys/`, vzhledy pušek shader v `src/shop/skins.js`, obrázky
+- **Zbraně.** Dědova puška je zdarma. *Double Trouble* je dvojka: dvě rány hned po sobě a pak dlouhé nabíjení. *Cluck-47* je živá slepice
+  s puškohledem: hlavu drží v klidu, ať děláš cokoli, ale po každé ráně panikaří. Je jen za peníze, proti botům se dá vyzkoušet zdarma.
+- **Úpravy.** 26 věcí na šesti místech (hlaveň, puškohled, nabíjení, pažba, zespodu, přívěsek). Každá je na zbrani vidět, něco přidá a něco
+  za to vezme. Na každé místo se vejde jedna, lobby je umí vypnout.
+- **Vzhledy** zbraní a revolveru v gulagu, **střely**, které v záběru za kulkou letí místo kulky, a **klobouky**. Legendární *The Universe* stojí
+  25 000 žaludů.
+
+Co má kdo koupené, je uložené v jeho prohlížeči. Přihlašování (věci na každém počítači) a platby kartou jsou připravené, ale vypnuté:
+jak je zapnout, je v [`supabase/README.md`](supabase/README.md).
+
+Seznam věcí a ceny: `src/shop/items.js`. Zbraně a úpravy jsou modely v `src/sniper/` a `src/toys/`, vzhledy shader v `src/shop/skins.js`, obrázky
 věcí jsou v `assets/shop/`.
 
 ## Jak to funguje

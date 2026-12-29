@@ -7,6 +7,10 @@ export const kingOf = m => m?.C?.[0] ?? null;
 export const outfit = (m, id) => m?.P.find(r => r[P.ID] === id)?.[P.WEAR] || null;
 /** Name of the hat on this head, or null. A crown goes over everything. */
 export const hatOf = (m, id) => kingOf(m) === id ? 'crown' : HATS[outfit(m, id)?.[0]] ? outfit(m, id)[0] : null;
+/** What flies out of it instead of a bullet, or null. A hen lays eggs unless somebody tells her otherwise. */
+export const shotOf = (m, id) => { const w = outfit(m, id); return w?.[2] || (w?.[4] === 'cluck' ? 'egg' : null); };
+/** Which gun somebody shoots with, or '' for grandpa's. */
+export const gunOf = (m, id) => outfit(m, id)?.[4] || '';
 /** How big a hat has to be for an animal, in metres. Small heads get hats that are a little too big, or nobody would see them. */
 export function hatSize(model, name) { const r = model.anchor('head').r, h = HATS[name]; return Math.min(1.15, Math.max(0.11, model.height * 0.13, r * 1.62)) * (h?.fit || 1); }
 

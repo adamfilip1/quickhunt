@@ -25,6 +25,17 @@ export const TIPS = [
   'Too loud? M is mute, plus and minus do the rest.',
   'The land shark is not native to this forest. We have asked.',
   'The goat is not dead. The goat is never dead.',
+  'Two people in the gulag? Press 1 or 2 and put points on one of them. Whoever is right gets double.',
+  'Titles at the end pay 60 points each. Nobody has won before they are handed out.',
+  'The winner keeps the crown for the next match. It fits every animal, and it is worth 100 to whoever brings it down.',
+  'Acorns buy hats. Hats do not stop bullets.',
+  'A part always takes something for what it gives. That is how parts are.',
+  'If a rifle clucks, it is not broken.',
+  'Double Trouble has two barrels. The second one is for the excuse.',
+  'Never heard of Gary? He is a sandbag. He carries half of this forest.',
+  'The wheel pulls to the left. It says so on the box.',
+  'Anything in the armory can be tried on bots for free. Bots have no lawyers.',
+  'Nobody knows who left the banana there.',
   'All animals recover fully before the next round. Most friendships do too.',
 ];
 
@@ -50,13 +61,13 @@ export const HOWTO = [
   ['Shut up', 'The animal\'s microphone is live, that is why everybody has to switch one on. Say a word and everybody hears a cow, exactly where you are.'],
   ['Shoot, watch, argue', 'Right mouse button for the scope, left to fire, R for the next nest, Space for the trick you picked. Head or heart ends it at once, a leg makes it limp, a tail does nothing. Two hits at once are settled in the gulag.'],
 ];
-export const HOWTO_SCORE = 'The animal scores for every second it survives. Snipers score for every hit. Then someone else has to be the animal.';
+export const HOWTO_SCORE = 'The animal scores for every second it survives, snipers for every hit. The titles at the end pay too, so nobody has won before it is over. Acorns from every match buy hats and worse in the armory.';
 
 /** Key list in the pause panel. The lead edits this when a binding changes. [keys, what it does]; keys in the icon form of keys() in parts.js. */
 export const KEYS = {
   Sniper: [['Mouse', 'Aim'], ['RMB C', 'Look through the scope and back'], ['LMB', 'Shoot'], ['Wheel', 'Zoom'], ['Shift', 'Hold your breath'], ['R', 'Move to the next free nest'], ['Space', 'Your trick: what you picked before the first round'], ['F G', 'Use your gadgets']],
   Animal: [['W A S D', 'Move'], ['Shift', 'Sprint'], ['C', 'Crouch and sneak'], ['E', 'Dodge the way you are pushing'], ['Space', 'Special ability'], ['Mouse', 'Look around']],
-  Everyone: [['M', 'Sound off and on'], ['\u2212 +', 'Quieter, louder'], ['Esc', 'This panel']],
+  Everyone: [['1 2', 'Bet on one of the two in the gulag'], ['M', 'Sound off and on'], ['\u2212 +', 'Quieter, louder'], ['Esc', 'This panel']],
   Gulag: [['W A S D', 'Move'], ['LMB', 'Shoot'], ['R', 'Reload'], ['C', 'Crouch'], ['Shift', 'Sprint']],
 };
 

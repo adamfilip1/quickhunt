@@ -9,11 +9,13 @@ import { sniperTextures, surfaceMaterial, stockMaterial, lensMaterial, decalMate
 import { createScopePass, createEyePass, GOO } from './scopepass.js';
 import { createMuzzleFx } from './muzzle.js';
 import { buildHand } from './hand.js';
+import { createArms } from './arms.js';
+import { skinNo } from '../shop/skins.js';
 import { clamp, lerp, smooth, rng } from './geom.js';
 
 const RAD = Math.PI / 180, T_HIP = Math.tan(SNIPER.hipFov * RAD / 2), T_EYE = Math.tan(15.4 * RAD), CIRCLE = 0.93, LOOK = 0.0021; // rad per mouse pixel from the hip
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, out3 = t => 1 - (1 - t) ** 3;
-const RAISE = 0.30, LOWER = 0.20;
+const RAISE = 0.30, LOWER = 0.20, TWIN = { gap: 0.20, load: 1.95 }; // two barrels: the second shot after a fifth of a bolt stroke, then nearly two strokes to load both
 // Poses of the rifle in camera space: position of the bore axis at the back of the receiver, then rotation (x pitch, y yaw, z cant).
 const HIP = { p: [0.088, -0.150, -0.395], r: [0.012, 0.030, 0.030] }, AIM = { p: [0, -RIFLE.scopeY, RIFLE.ocularZ - RIFLE.eyeRelief], r: [0, 0, 0] }, BOLT = { p: [0.070, -0.138, -0.330], r: [0.050, 0.120, 0.300] };
 // The bolt stroke in shares of the whole cycle: hand to the knob, lift, pull, push, turn down, hand back to the grip.
@@ -27,7 +29,7 @@ export function createSniperView({ renderer, pipeline, world, camera, audio = nu
   rifleAO().then(ao => { if (!ao || dead) return; for (const k of ['stock', 'metal', 'bolt']) { const a = R.meshes[k].geometry.attributes.aCol; if (ao[k]?.length === a.count) { for (let i = 0; i < a.count; i++) a.array[i * 4 + 3] = ao[k][i]; a.needsUpdate = true; } else console.warn('rifle_ao.json does not match ' + k + ': run tools/sniper_ao.mjs'); } });
   rig.traverse(o => { o.frustumCulled = false; });
   const hand = buildHand({ surface: surf }); R.root.add(hand.root); const fx = createMuzzleFx({ tex, scene, spentGeo: R.spent.geometry, surface: surf });
-  const scope = createScopePass(tex), eye = createEyePass(tex); pipeline.finalPasses.push(scope, eye);
+  const arms = createArms({ R, mats, patch: m => world.patchMaterial?.(m) }), scope = createScopePass(tex), eye = createEyePass(tex); pipeline.finalPasses.push(scope, eye);
 
   // ---- state
   const S = { yaw: 0, pitch: 0, scoped: false, zoom: SNIPER.zooms[0], breath: 1, boltT: 0, canFire: true, focus: { x: 0, y: 0, z: 0, r: 20 }, raise: 0, range: 0, holding: false, blind: 0, thermal: false };
@@ -35,7 +37,8 @@ export function createSniperView({ renderer, pipeline, world, camera, audio = nu
   const E = new THREE.Vector3(), F = new THREE.Vector3(), Rt = new THREE.Vector3(), Up = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), rnd = rng((Date.now() & 0xffff) + 7);
   let N = nest, time = 0, zoomI = 0, zoomC = S.zoom, sens = 1, yaw0 = 0, winded = 0, steady = 1, hbT = 0, idShot = 1, count = 0, golden = false, heart = null, cyc = 1, cycD = 1, cycSpeed = 1, stroke = false, cased = true, opened = true, closed = true, hidT = 0, flinch = 0, sens2 = 1;
   const rec = { p: 0, vp: 0, y: 0, vy: 0, z: 0, vz: 0, r: 0 }, lag = { x: 0, y: 0, vx: 0, vy: 0 }, pup = { x: 0, y: 0, vx: 0, vy: 0, z: 0 }, kick = { a: 0, t: 0, T: 1 }, flash = { t: 0, T: 0 }, gooS = { t: 0, T: 0, b: [] }, lead = { o: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, on: false, a: 0 }; let blindT = 0, lift = 1, blindOn = 0, adapt = 0, heat = 0, fired = 0, rangeT = 0, trig = 0, scopedAt = 0;
-  const zooms = () => SNIPER.zooms, auto = () => !!M.auto, play = (n, o) => audio?.play?.(n, o);
+  let second = false, wheel = 0; // the second barrel is next; the wheel that pulls to the left
+  const zooms = () => SNIPER.zooms, auto = () => !!M.auto, twin = () => !!M.twin && !M.auto, play = (n, o) => audio?.play?.(n, o);
 
   function setNest(n) { N = n; yaw0 = S.yaw = n.yaw; S.pitch = 0; E.set(n.eye.x, n.eye.y, n.eye.z); const g = map?.heightAt ? map.heightAt(0, 0) + 1 : 0; S.pitch = Math.atan2(g - E.y, Math.hypot(E.x, E.z)); env?.dispose(); env = makeEnv(renderer, { sunDir: world.sunDir || { x: .5, y: .6, z: .3 }, nest: true, yaw: n.yaw }); for (const m of Object.values(mats)) { m.envMap = env.texture; m.envMapIntensity = 1.5; m.needsUpdate = true; } if (world.sunDir) U.uSunL.value.set(world.sunDir.x, world.sunDir.y, world.sunDir.z).normalize(); }
   setNest(nest);
@@ -51,13 +54,17 @@ export function createSniperView({ renderer, pipeline, world, camera, audio = nu
   const spring = (o, k, v, x0, w, z, dt) => { const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n; for (let i = 0; i < n; i++) { o[v] += (-w * w * (o[k] - x0) - 2 * z * w * o[v]) * h; o[k] += o[v] * h; } };
 
   function boltStroke(dt) {
-    if (cyc >= 1) return; const c0 = cyc; cyc = Math.min(1, cyc + dt * cycSpeed / cycD); const slow = !auto() && stroke; if (!slow) { // semi-automatic, or a round that chambers itself
+    if (cyc >= 1) return; const c0 = cyc; cyc = Math.min(1, cyc + dt * cycSpeed / cycD); const slow = !auto() && stroke; if (slow && arms.gun === 'double') return reload(c0); if (!slow) { // semi-automatic, or a round that chambers itself
       const t = (cyc * cycD) / 0.11; R.setBolt(0, t < 1 ? Math.sin(Math.min(1, t) * Math.PI) : 0); if (!cased && t > 0.5) eject(); return; }
     if (c0 < B.lift && cyc >= B.lift && !opened) { opened = true; play('boltOpen', { rate: Math.min(1.5, 1 / Math.sqrt(M.bolt)) }); } if (!cased && cyc > B.eject - 0.02) eject(); if (c0 < B.push + 0.06 && cyc >= B.push + 0.06 && !closed) { closed = true; play('boltClose', { rate: Math.min(1.5, 1 / Math.sqrt(M.bolt)) }); }
     const turn = smooth(B.lift, B.pull, cyc) * (1 - smooth(B.down, B.shut, cyc)), back = out3(clamp((cyc - B.pull) / (B.eject - B.pull), 0, 1)) * (1 - smooth(B.push, B.down, cyc)); R.setBolt(turn, back);
-    R.spent.visible = !cased && cyc > B.pull; if (R.spent.visible) R.spent.position.set(0, 0, 0.207 - RIFLE.boltTravel * back); R.round.visible = cyc > B.pull && cyc < B.shut; if (R.round.visible) { const f = smooth(B.push + 0.02, B.down, cyc); R.round.position.set(0, lerp(-0.0085, 0, smooth(0, 0.5, f)), lerp(0.084, 0.128, f)); }
+    R.spent.visible = !cased && cyc > B.pull && arms.gun !== 'cluck'; if (R.spent.visible) R.spent.position.set(0, 0, 0.207 - RIFLE.boltTravel * back); R.round.visible = cyc > B.pull && cyc < B.shut; if (R.round.visible) { const f = smooth(B.push + 0.02, B.down, cyc); R.round.position.set(0, lerp(-0.0085, 0, smooth(0, 0.5, f)), lerp(0.084, 0.128, f)); }
   }
-  function eject() { cased = true; R.spent.visible = false; V.set(RIFLE.port.x, RIFLE.port.y, RIFLE.port.z); R.root.updateWorldMatrix(true, false); V.applyMatrix4(R.root.matrixWorld); fx.casing(V, R.root.matrixWorld, E.y - 0.56, () => play('casing', { gain: 0.8 })); }
+  /** Two barrels: tip them down, both cases jump out over the shoulder, two new rounds, shut. */
+  function reload(c0) {
+    arms.breakOpen(cyc); const at = (k, f) => { if (c0 < k && cyc >= k) f(); }; at(0.13, () => play('boltOpen', { rate: 0.8 })); at(0.26, () => { for (const x of [0.012, -0.012]) eject(x, 0.02, 0.06); }); for (const k of [0.47, 0.58]) at(k, () => play('boltOpen', { rate: 1.5, gain: 0.35 })); at(0.71, () => play('boltClose', { rate: 0.75 }));
+  }
+  function eject(x = RIFLE.port.x, y = RIFLE.port.y, z = RIFLE.port.z) { cased = true; R.spent.visible = false; V.set(x, y, z); R.root.updateWorldMatrix(true, false); V.applyMatrix4(R.root.matrixWorld); const hen = arms.gun === 'cluck'; fx.casing(V, R.root.matrixWorld, E.y - 0.56, () => play(hen ? 'pop' : 'casing', { gain: hen ? 0.35 : 0.8, rate: hen ? 1.5 : 1 }), hen ? arms.egg : null); }
 
   function pose(dt, scopeWanted) {
     // raise and lower
@@ -78,19 +85,19 @@ export function createSniperView({ renderer, pipeline, world, camera, audio = nu
 
   // ---- public
   const view = {
-    state: S, opts, scopePass: scope, eyePass: eye, rifle: R, ready: tex.ready,
+    state: S, opts, scopePass: scope, eyePass: eye, rifle: R, arms, ready: tex.ready,
     update(dt, input = {}) {
       dt = Math.min(dt, 0.1); time += dt; U.uSnTime.value = time; if (!visible) { hidT += dt; if (cyc < 1) { cyc = Math.min(stroke && !auto() ? Math.max(cyc, 0.16) : 1, cyc + dt / cycD); S.boltT = Math.max(0, (1 - cyc) * cycD); } fx.update(dt, camera); return null; }
       const hip = Math.tan(camera.fov * RAD / 2) / T_HIP, k = LOOK * sens * (S.raise > 0.6 ? Math.min(1, hip) * sens2 : 1), dx = (input.dx || 0) * k, dy = (input.dy || 0) * k; if (blindOn < 0.5) { S.yaw -= dx; S.pitch = clamp(S.pitch - dy, -1.15, 0.75); { const w = S.yaw - yaw0; S.yaw = yaw0 + clamp(Math.atan2(Math.sin(w), Math.cos(w)), -1.95, 1.95); } }
       const zs = zooms(); if (input.zoomDelta && S.raise > 0) { const n = clamp(zoomI + Math.sign(input.zoomDelta), 0, zs.length - 1); if (n !== zoomI) { zoomI = n; play('zoom'); } } S.zoom = zs[Math.min(zoomI, zs.length - 1)]; zoomC += (S.zoom - zoomC) * (1 - Math.exp(-dt * 11));
-      flinch = Math.max(0, flinch - dt); fired += dt; trig += ((input.fire ? 1 : 0) - trig) * (1 - Math.exp(-dt * 30)); breathe(dt, !!input.hold); swayAt(time); boltStroke(dt); S.boltT = Math.max(0, (1 - cyc) * cycD / cycSpeed);
+      flinch = Math.max(0, flinch - dt); fired += dt; trig += ((input.fire ? 1 : 0) - trig) * (1 - Math.exp(-dt * 30)); breathe(dt, !!input.hold); swayAt(time); if (M.pull && S.scoped && blindOn < 0.5) { wheel += (1 - wheel) * (1 - Math.exp(-dt * 0.8)); S.yaw += wheel * M.pull * dt * (0.030 + 0.016 * Math.sin(time * 2.1)) / Math.max(1, zoomC * 0.35); } else wheel = 0; boltStroke(dt); S.boltD = cycD / cycSpeed; S.barrels = twin() ? (cyc < 1 && stroke ? 0 : second ? 1 : 2) : 0; S.boltT = Math.max(0, (1 - cyc) * cycD / cycSpeed);
       // springs: recoil, lag, eye behind the glass
       spring(rec, 'p', 'vp', 0, 13, 0.72, dt); spring(rec, 'y', 'vy', 0, 12, 0.7, dt); spring(rec, 'z', 'vz', 0, 24, 0.6, dt); rec.r *= Math.exp(-dt * 9); const ax = dt > 0 ? dx / dt : 0, ay = dt > 0 ? dy / dt : 0; spring(lag, 'x', 'vx', clamp(ax * 0.16, -1, 1), 15, 0.62, dt); spring(lag, 'y', 'vy', clamp(ay * 0.16, -1, 1), 15, 0.62, dt);
       const fl = 1 / Math.max(0.05, hip); spring(pup, 'x', 'vx', clamp(-ax * 0.34 * Math.min(6, fl) * 0.35, -0.75, 0.75) + sway.x * 14, 13, 0.42, dt); spring(pup, 'y', 'vy', clamp(ay * 0.34 * Math.min(6, fl) * 0.35, -0.75, 0.75) - sway.y * 14, 13, 0.42, dt); pup.z *= Math.exp(-dt * 6.5);
       // shaking: trumpet, roar, chest beat
       let sx = 0, sy = 0, sr = 0; if (kick.t > 0) { kick.t -= dt; const a = kick.a * 0.011 * Math.min(1, kick.t / kick.T * 1.6) * (S.scoped ? 0.55 + 0.45 * Math.min(1, 4 / zoomC * 1.6) : 1.5), t = time; sx = a * (Math.sin(t * 61) + 0.7 * Math.sin(t * 87 + 1) + 0.6 * Math.sin(t * 23)); sy = a * (Math.sin(t * 71 + 2) + 0.7 * Math.sin(t * 97) + 0.6 * Math.sin(t * 29 + 1)); sr = a * 1.4 * Math.sin(t * 53); pup.vx += sx * 900 * dt; pup.vy += sy * 900 * dt; }
       const e = pose(dt, !!input.scope), look = S.scoped ? 1 : 0.35, yaw = S.yaw + sway.x * look + rec.y + sx, pitch = S.pitch + sway.y * look + rec.p + sy;
-      camera.position.copy(E); camera.rotation.set(pitch, yaw + Math.PI, sr + rec.r * 0.25, 'YXZ'); const tn = S.scoped ? T_HIP / zoomC : lerp(T_HIP, T_EYE, ease(S.raise) ** 2) * (1 - 0.06 * (stroke && !auto() ? smooth(0.1, 0.24, cyc) * (1 - smooth(B.shut, 0.9, cyc)) : 0)), near = S.scoped ? 0.3 : 0.03; camera.fov = 2 * Math.atan(tn) / RAD; camera.near = near; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); rig.position.copy(camera.position); rig.quaternion.copy(camera.quaternion); rig.updateMatrixWorld(true);
+      camera.position.copy(E); camera.rotation.set(pitch, yaw + Math.PI, sr + rec.r * 0.25, 'YXZ'); const tn = S.scoped ? T_HIP / zoomC : lerp(T_HIP, T_EYE, ease(S.raise) ** 2) * (1 - 0.06 * (stroke && !auto() ? smooth(0.1, 0.24, cyc) * (1 - smooth(B.shut, 0.9, cyc)) : 0)), near = S.scoped ? 0.3 : 0.03; camera.fov = 2 * Math.atan(tn) / RAD; camera.near = near; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); rig.position.copy(camera.position); rig.quaternion.copy(camera.quaternion); rig.updateMatrixWorld(true); if (rig.visible) arms.update(dt, { lagX: lag.x, lagY: lag.y, push: rec.vz * 2 });
       camera.getWorldDirection(F); Rt.set(1, 0, 0).applyQuaternion(camera.quaternion); Up.set(0, 1, 0).applyQuaternion(camera.quaternion);
       // where we look: for level of detail, the range finder and the grass
       rangeT -= dt; if (rangeT <= 0 && map?.raycast) { rangeT = 0.05; const h = map.raycast(E.x, E.y, E.z, F.x, F.y, F.z, 260); S.range = h ? h.dist : 260; } { const d = Math.min(S.range, 130); S.focus.x = E.x + F.x * d; S.focus.y = E.y + F.y * d; S.focus.z = E.z + F.z * d; S.focus.r = Math.max(6, d * tn * 1.9); }
@@ -103,10 +110,10 @@ export function createSniperView({ renderer, pipeline, world, camera, audio = nu
       if (!visible || blindOn > 0.5) return null; if (cyc < 1) { play('dryFire', { gain: 0.5 }); return null; }
       const d = F.clone(); if (!S.scoped) { const a = rnd() * 6.283, s = 0.020 * Math.sqrt(rnd()); d.addScaledVector(Rt, Math.cos(a) * s).addScaledVector(Up, Math.sin(a) * s).normalize(); }
       const shot = createShot({ id: idShot++, by, look, o: E, d, mods: { ...M, golden: golden ? 1 : 0, pellets: M.pellets | 0 } }); golden = false; count++;
-      const free = false; stroke = !free; cycD = SNIPER.boltTime * M.bolt; cyc = 0; cycSpeed = 1; cased = opened = closed = false; hidT = 0; fired = 0; S.canFire = false; S.boltT = cycD;
+      const side = twin() && second ? 1 : 0; stroke = !twin() || second; cycD = SNIPER.boltTime * M.bolt * (!twin() ? 1 : second ? TWIN.load : TWIN.gap); if (twin()) second = !second; S.barrels = twin() && second ? 1 : 0; cyc = 0; cycSpeed = 1; opened = closed = false; cased = arms.gun === 'double'; hidT = 0; fired = 0; S.canFire = false; S.boltT = cycD;
       // recoil: the picture jumps out of the glass, then settles back almost where it was
       const z = S.scoped ? Math.atan(T_HIP / zoomC) : 0.09, p = S.scoped ? 0.011 + z * 0.62 : 0.055; rec.vp += p * 30; rec.vy += (rnd() - 0.35) * p * 13; rec.vz += 2.1; rec.r += (rnd() - 0.4) * 0.05; pup.vx += (rnd() - 0.5) * 9; pup.vy -= 17; pup.z = 0.55;
-      const mz = V.set(0, 0, RIFLE.muzzle + 0.01).applyMatrix4(R.root.matrixWorld).clone(); fx.shoot(mz, F, S.scoped); audio?.shot?.({ at: { x: mz.x, y: mz.y, z: mz.z }, mine: true, distance: 0 }); shot.muzzle = { x: mz.x, y: mz.y, z: mz.z }; return shot;
+      arms.shot(cycD * 0.8); const mz = arms.muzzle(V, side).applyMatrix4(R.root.matrixWorld).clone(); fx.shoot(mz, F, S.scoped); audio?.shot?.({ at: { x: mz.x, y: mz.y, z: mz.z }, mine: true, distance: 0 }); if (arms.gun === 'cluck') { world.fx?.feathers?.(mz, [0.42, 0.13, 0.08]); audio?.animal?.('chicken', { loud: 0.85, pitch: 1.1 + rnd() * 0.25, kind: 'hurt' }); } shot.muzzle = { x: mz.x, y: mz.y, z: mz.z }; return shot;
     },
     /** Loud animals: the rifle shakes for `seconds`. strength 1 and more also throws the shooter out of the scope. */
     kick(strength = 1, seconds = 1) { kick.a = strength; kick.t = kick.T = seconds; if (strength >= 1) { flinch = 0.55; rec.vp += 0.9 * strength; rec.vy += (rnd() - 0.5) * strength; } },
@@ -122,15 +129,15 @@ export function createSniperView({ renderer, pipeline, world, camera, audio = nu
     /** Load the golden bullet: the next shot carries mods.golden = 1. */
     golden(on = true) { if (on && !golden) play('goldenLoad'); golden = on; }, get isGolden() { return golden; },
     setSensitivity(v, scopedFactor = 1) { sens = v; sens2 = scopedFactor; }, setLook(v) { look = v; }, setBy(v) { by = v; },
-    /** A number from shop/skins.js. */
-    setSkin(n) { U.uSkin.value = n | 0; },
-    setNest, setMods(m) { M = { ...baseMods(), ...m }; zoomI = Math.min(zoomI, zooms().length - 1); },
+    /** What the armory has put on me: [hat, skin, shot, [parts], gun]. */
+    setWear(w) { U.uSkin.value = skinNo(w?.[1]); arms.set(w); second = false; },
+    setNest, setMods(m) { M = { ...baseMods(), ...m }; if (!M.twin) second = false; zoomI = Math.min(zoomI, zooms().length - 1); },
     /** Hide while another camera is live (bullet cam, gulag). When the view comes back after a shot the bolt still has to be worked, just faster. */
-    setVisible(v) { if (v === visible) return; visible = v; rig.visible = v; scope.enabled = eye.enabled = false; fx.setVisible(v); if (v) { if (cyc < 1 || (hidT > 0 && !cased)) { if (stroke && !auto()) { cyc = Math.min(cyc, 0.16); cycSpeed = Math.max(1, cycD * (1 - cyc) / (0.95 * Math.max(0.7, M.bolt))); } } rec.p = rec.vp = rec.y = rec.vy = rec.z = rec.vz = 0; S.raise = Math.min(S.raise, 0); S.scoped = false; } else { heart?.stop?.(); heart = null; S.holding = false; } },
+    setVisible(v) { if (v === visible) return; visible = v; rig.visible = v; scope.enabled = eye.enabled = false; fx.setVisible(v); if (v) { if (cyc < 1 || (hidT > 0 && !cased)) { if (stroke && !auto()) { cyc = Math.min(cyc, 0.16); cycSpeed = Math.max(1, cycD * (1 - cyc) / (0.95 * Math.max(0.7, M.bolt) * (twin() ? TWIN.load : 1))); } } rec.p = rec.vp = rec.y = rec.vy = rec.z = rec.vz = 0; S.raise = Math.min(S.raise, 0); S.scoped = false; } else { heart?.stop?.(); heart = null; S.holding = false; } },
     get visible() { return visible; },
     /** For tests: jump to a moment. {raise 0..1, cycle 0..1, time} */
     _debug(o) { if (o.time !== undefined) time = o.time; if (o.raise !== undefined) { S.raise = o.raise; S.scoped = o.raise >= 1; pup.x = pup.y = pup.vx = pup.vy = pup.z = 0; } if (o.cycle !== undefined) { cyc = o.cycle; cycD = 2.4; stroke = true; cased = o.cycle > B.eject; opened = closed = true; } if (o.zoom !== undefined) { zoomI = Math.max(0, zooms().indexOf(o.zoom)); zoomC = S.zoom = o.zoom; } if (o.pupil) { pup.x = o.pupil[0]; pup.y = o.pupil[1]; } if (o.blind !== undefined) { blindT = o.blind > 0 ? 1 : 0; lift = 1 - o.blind; blindOn = o.blind > 0 ? 1 : 0; } if (o.look) { S.yaw = o.look[0]; S.pitch = o.look[1]; } if (o.breath !== undefined) S.breath = o.breath; },
-    dispose() { dead = true; heart?.stop?.(); scene.remove(rig); fx.dispose(); hand.dispose(); R.dispose(); env?.dispose(); for (const m of Object.values(mats)) m.dispose(); for (const p of [scope, eye]) { const i = pipeline.finalPasses.indexOf(p); if (i >= 0) pipeline.finalPasses.splice(i, 1); p.material.dispose(); } },
+    dispose() { dead = true; heart?.stop?.(); scene.remove(rig); fx.dispose(); hand.dispose(); arms.dispose(); R.dispose(); env?.dispose(); for (const m of Object.values(mats)) m.dispose(); for (const p of [scope, eye]) { const i = pipeline.finalPasses.indexOf(p); if (i >= 0) pipeline.finalPasses.splice(i, 1); p.material.dispose(); } },
   };
 
   function passes(dt, e, tn) {

@@ -1,10 +1,12 @@
 // What a rifle can look like. One function in GLSL that knows them all: a colour, how rough and how metallic, for a point of the model (metres) and its normal.
 // The view model, the revolver in the gulag and the armory use the same one, so a skin looks the same everywhere.
-export const SKINS = ['', 'cow', 'caution', 'cheese', 'tiles', 'leopard', 'sofa', 'gingerbread', 'pizza', 'jumper', 'melon', 'porcelain', 'glitter', 'gold'];
+export const SKINS = ['', 'cow', 'caution', 'cheese', 'tiles', 'leopard', 'sofa', 'gingerbread', 'pizza', 'jumper', 'melon', 'porcelain', 'glitter', 'gold', 'universe'];
+/** One clock for all paint that moves. main.js winds it. */
+export const skinTime = { value: 0 };
 export const skinNo = id => Math.max(0, SKINS.indexOf(id || ''));
 
 export const SKIN_GLSL = /* glsl */`
-uniform int uSkin;
+uniform int uSkin; uniform float uSkinT, uGlow; vec3 sk_glow = vec3(0.), sk_nv = vec3(0., 0., 1.); // sk_glow: light of its own; sk_nv: the normal as the camera sees it, set before skinAt() is called
 float sk_h(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 vec2 sk_h2(vec2 p){ vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 float sk_n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(sk_h(i), sk_h(i + vec3(1, 0, 0)), f.x), mix(sk_h(i + vec3(0, 1, 0)), sk_h(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(sk_h(i + vec3(0, 0, 1)), sk_h(i + vec3(1, 0, 1)), f.x), mix(sk_h(i + vec3(0, 1, 1)), sk_h(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
@@ -12,6 +14,14 @@ float sk_n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); 
 vec4 sk_c(vec2 p, float shake){ vec2 i = floor(p), f = fract(p); float best = 9.; vec4 r = vec4(9., 0., 0., 0.); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), h = sk_h2(i + g), d = g + .5 + (h - .5) * shake - f; float l = dot(d, d); if (l < best) { best = l; r = vec4(sqrt(l), atan(d.y, d.x), sk_h2(i + g + 7.3)); } } return r; }
 vec3 sk_hue(float h){ return clamp(abs(fract(h + vec3(0., 2. / 3., 1. / 3.)) * 6. - 3.) - 1., 0., 1.); }
 float sk_w(float v, float a){ float w = fwidth(v) + 1e-5; return smoothstep(a - w, a + w, v); }
+// The universe, seen in the direction d. It stays where it is: whatever is painted with it is a hole to look through.
+vec3 sk_space(vec3 d, float t){
+  vec3 w = d * 3.1 + vec3(t * .013, 0., t * .009); float a = sk_n(w * 1.3) * .62 + sk_n(w * 3.1 + 4.) * .38; vec3 v = w + vec3(a, -a, a) * 1.3;
+  float b = sk_n(v * 1.8 + 3.) * .55 + sk_n(v * 4.3) * .30 + sk_n(v * 9.7) * .15, c = sk_n(v * 2.9 + 17.) * .6 + sk_n(v * 7.9) * .4; vec3 col = vec3(.003, .004, .016);
+  col += vec3(.17, .03, .50) * pow(smoothstep(.38, .84, b), 2.) * 1.3 + vec3(.012, .26, .58) * pow(smoothstep(.42, .86, c), 2.) * 1.5 + vec3(1., .16, .42) * pow(smoothstep(.54, .82, b * .55 + c * .5), 2.4) * 1.3 + vec3(1., .66, .28) * pow(smoothstep(.62, .84, b * .5 + c * .55), 2.) * 2.2; col *= .55 + .9 * a;
+  for (int i = 0; i < 3; i++) { float s = i == 0 ? 31. : i == 1 ? 74. : 150.; vec3 q = d * s + float(i) * 7.7, g = floor(q), f = fract(q) - .5; float h = sk_h(g), k = sk_h(g + 5.1), l = length(f - (vec3(h, k, sk_h(g + 9.7)) - .5) * .5), tw = .62 + .38 * sin(t * (1.5 + k * 4.) + h * 90.); col += mix(vec3(.6, .78, 1.), vec3(1., .80, .55), k) * step(i == 0 ? .66 : .56, h) * tw * (exp(-l * l * 460.) * 9. + exp(-l * 15.) * .30) * (i == 0 ? 1.6 : i == 1 ? .9 : .45); }
+  float n = floor(t / 3.7), u = fract(t / 3.7) * 2.2; vec3 o = normalize(vec3(sk_h(vec3(n, 1., 2.)) - .5, sk_h(vec3(n, 3., 4.)) - .5, sk_h(vec3(n, 5., 6.)) - .5)), m = normalize(cross(o, vec3(.3, 1., .2))); vec3 e = normalize(o + m * (u - .6)), z = d - e; float al = dot(z, m), ac = length(z - m * al); if (u < 1.3) col += vec3(.8, .9, 1.) * exp(-ac * 260.) * smoothstep(-.5, 0., al) * step(al, .004) * 3.; // now and then something falls
+  return col; }
 vec3 skinAt(vec3 p, vec3 n, vec3 base, inout float rgh, inout float met){
   vec3 a = abs(n); vec2 q = a.z > .8 ? p.xy : a.y > a.x ? p.zx : p.zy; vec3 c = base; met = 0.;
   if (uSkin == 1) { float k = sk_n(p * vec3(26., 26., 17.) + 3.) * .72 + sk_n(p * 60.) * .28; c = mix(vec3(.80, .77, .72), vec3(.018, .016, .015), sk_w(k, .53)); c = mix(c, vec3(.80, .42, .40), smoothstep(.10, .0, abs(k - .30)) * .25); rgh = .72; }
@@ -26,6 +36,7 @@ vec3 skinAt(vec3 p, vec3 n, vec3 base, inout float rgh, inout float met){
   else if (uSkin == 10) { float s = sin(q.y * 330. + 5. * sk_n(p * 24.) + 1.6 * sk_n(p * 90.)), k = smoothstep(-.1, .55, s); vec3 rind = mix(vec3(.05, .20, .04), vec3(.33, .52, .16), k); float in_ = sk_w(-p.y + .012 * sk_n(p * 20.), .006); vec4 h = sk_c(q * 44., .8); vec3 red = vec3(.80, .10, .10) * (.86 + .3 * sk_n(p * 120.)); red = mix(red, vec3(.03, .02, .015), (1. - sk_w(h.x / (.15 + .07 * abs(sin(h.y))), 1.)) * step(.35, h.z)); c = mix(rind, red, in_); c = mix(c, vec3(.80, .84, .66), smoothstep(.010, .0, abs(-p.y + .012 * sk_n(p * 20.) - .004)) * .9); rgh = mix(.25, .4, in_); }
   else if (uSkin == 11) { vec4 h = sk_c(q * 19., .7); float pet = .16 + .20 * abs(cos(h.y * 3. + h.z * 6.)), k = 1. - sk_w(h.x, pet), rim = (1. - sk_w(abs(h.x - pet), .025)); float v = abs(sk_n(p * 46. + 9.) - .5), vine = 1. - sk_w(v, .018); vec3 blue = vec3(.035, .085, .42); c = vec3(.86, .88, .90); c = mix(c, blue * 1.5 + .05, vine * .7 * smoothstep(.34, .42, h.x)); c = mix(c, mix(vec3(.45, .56, .85), blue, smoothstep(.02, .22, h.x)), k * .85); c = mix(c, blue, max(rim, 1. - sk_w(h.x, .05))); rgh = .05; }
   else if (uSkin == 12) { float h = p.z * 1.9 + p.y * 2. + .12 * sk_n(p * 18.); c = sk_hue(h) * .62 + vec3(.30, .16, .28); vec3 g = floor(p * 1100.); float r = sk_h(g), tw = pow(.5 + .5 * sin(r * 60. + dot(n, vec3(31., 17., 23.)) * 6. + dot(vViewPosition, vec3(9., 7., 5.))), 14.); c = mix(c, sk_hue(h + r * .4) * .5 + .5, step(.55, r) * .5); c += vec3(2.2) * tw * step(.72, r); met = .55; rgh = .30; }
+  else if (uSkin == 14) { vec3 v = normalize(vViewPosition); float rim = pow(1. - abs(dot(sk_nv, v)), 2.6); vec3 d = normalize((vec4(-v, 0.) * viewMatrix).xyz); d.xz = mat2(cos(uSkinT * .05), sin(uSkinT * .05), -sin(uSkinT * .05), cos(uSkinT * .05)) * d.xz; /* it turns, like the real one */ sk_glow = sk_space(d, uSkinT) * .85 + mix(vec3(.10, .45, 1.), vec3(.75, .25, 1.), .5 + .5 * sin(p.z * 9. + uSkinT * .7)) * rim * .55; c = vec3(.002); rgh = .11; }
   else if (uSkin == 13) { float d = sk_n(p * 70.) * .6 + sk_n(p * 190.) * .4; c = vec3(1., .66, .20); met = 1.; rgh = .13 + .16 * d; }
   return c; }
 `;

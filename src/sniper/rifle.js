@@ -11,7 +11,7 @@ export const RIFLE = {
   scopeY: 0.050, ocularZ: -0.0765, ocularR: 0.0172, eyeRelief: 0.088, objectiveZ: 0.316, objectiveR: 0.028,
   muzzle: 0.800, boltTravel: 0.098, boltTurn: 1.12, port: { x: -0.012, y: 0.012, z: 0.118 },
 };
-const C = { blued: 0x23272e, bluedDark: 0x15181d, bright: 0xb9bbbd, black: 0x0c0d0e, blackSoft: 0x141516, brass: 0xd9a24a, copper: 0xc07a4e, rubber: 0x161412, horn: 0x17110d, leather: 0x4a2a16, red: 0xb01810, white: 0xd8d4c8 };
+export const C = { blued: 0x23272e, bluedDark: 0x15181d, bright: 0xb9bbbd, black: 0x0c0d0e, blackSoft: 0x141516, brass: 0xd9a24a, copper: 0xc07a4e, rubber: 0x161412, horn: 0x17110d, leather: 0x4a2a16, red: 0xb01810, white: 0xd8d4c8 };
 
 // ---------------------------------------------------------------------------------------------------------------- stock
 export const STOCK = { z0: -360, z1: 505, tip: 468 };
@@ -54,52 +54,23 @@ export function stockPoint(z, t, out = []) {
   if (z < -96 && z > -160) { const v = smooth(-96, -112, z) * smooth(-160, -124, z); x -= Math.sign(x) * 3.4 * v * Math.exp(-(((y + 30) / 9) ** 2)); }
   out[0] = x; out[1] = y; out[2] = z; return out;
 }
-function buildStock() {
+export function buildStock(z1 = STOCK.tip) {
   const M = new Mesher(0.001); M.hasUV1 = true; M.brush(0xffffff, 0.4, 0, 0);
-  const zs = []; for (let z = STOCK.z0; z < STOCK.tip - 1;) { zs.push(z); z += z < -340 ? 5 : z < -130 ? 9 : z < -20 ? 4 : z < 60 ? 7 : 13; } zs.push(STOCK.tip);
+  const zs = []; for (let z = STOCK.z0; z < z1 - 1;) { zs.push(z); z += z < -340 ? 5 : z < -130 ? 9 : z < -20 ? 4 : z < 60 ? 7 : 13; } zs.push(z1);
   const m = 48, rings = zs.map(z => Array.from({ length: m }, (_, j) => stockPoint(z, j / m, []).slice()));
-  const uv1 = (i, t) => [(zs[i] - STOCK.z0) / (STOCK.z1 - STOCK.z0), t]; M.loft(rings, { capA: true, uv1 });
+  const uv1 = (i, t) => [(zs[i] - STOCK.z0) / (STOCK.z1 - STOCK.z0), t]; M.loft(rings, { capA: true, capB: z1 < STOCK.tip, uv1 });
   return M;
 }
 
 // ---------------------------------------------------------------------------------------------------------------- fixed metal parts
 /** Diamond knurling as geometry would cost too much: this only cuts coarse grip ribs. */
-const ribs = (n, depth, duty = 0.5) => (a, z, r) => r - depth * smooth(duty - 0.12, duty + 0.12, Math.abs(((a / TAU * n) % 1 + 1) % 1 - 0.5) * 2);
-function buildMetal() {
-  const M = new Mesher(0.001), Y = RIFLE.scopeY * 1000;
-  // ---- barrel, slim hunting contour, recessed crown
-  M.brush(C.blued, 0.26, 1, 0);
-  M.lathe([[221, 14.4], [222.2, 14.6, 1], [223, 14.6], [250, 14.6], [251.5, 14.4, 1], [258, 13.4], [280, 12.0], [310, 11.1], [350, 10.4], [420, 9.75], [520, 9.1], [640, 8.55], [760, 8.1], [796, 8.0], [798.6, 7.85, 0.6], [799.8, 7.1, 1], [800, 6.4], [799.6, 5.4], [798.2, 4.7, 1], [797.6, 4.1]], { seg: 40 });
-  M.brush(0x050505, 0.8, 0.2, 0); M.lathe([[797.6, 4.1], [780, 4.0], [740, 3.9], [739, 0.01]], { seg: 20 });
-  // ---- iron sights: folding leaf on a banded base, ramp, hood and a brass bead
-  M.brush(C.blued, 0.34, 1, 0);
-  M.lathe([[366, 10.6], [367, 11.9, 1], [368, 11.9], [398, 11.6], [399, 11.6, 1], [400, 10.4]], { seg: 36 });
-  M.extrude([[-6.5, 10], [6.5, 10], [5.2, 14.6], [-5.2, 14.6]], 368, 398, { bevel: 0.7 });
-  M.at(0, 0, 386, -0.12, 0, 0, m => m.extrude([[-7.2, 13.5], [7.2, 13.5], [7.2, 21], [6, 22.4], [1.5, 22.4], [0, 19.4], [-1.5, 22.4], [-6, 22.4], [-7.2, 21]], -0.9, 0.9, { bevel: 0.3 }));
-  M.brush(C.white, 0.6, 0, 0); M.box(0, 16.5, 384.9, 0.9, 4.2, 0.3);
-  M.brush(C.blued, 0.34, 1, 0);
-  { const rings = [742, 752, 762, 772, 782, 791, 793.5].map((z, i) => { const h = [8.2, 10.4, 13, 14.8, 15.4, 15.4, 14.4][i], w = [3.6, 3.9, 4.1, 4.2, 4.2, 4.2, 3.8][i]; return roundRect(w * 2, h - 2, 1.0, 2, 0, 2 + (h - 2) / 2 + 2).map(p => [p[0], p[1], z, 0.4]); }); M.loft(rings, { capA: true, capB: true }); }
-  M.lathe([[771, 6.9], [771.6, 7.7, 1], [774, 7.7], [790, 7.7], [791.4, 7.6, 1], [792, 6.9], [791, 6.7], [772, 6.7], [771, 6.9]], { seg: 22, y: 21, a0: -0.62, a1: Math.PI + 0.62 });
-  M.box(0, 17.6, 783, 1.6, 6, 2.2, 0.3); M.brush(C.brass, 0.25, 1, KIND.BRASS); M.ball(0, 21.2, 782.4, 1.25, 1.25, 1.25, 12, 8);
-
-  // ---- receiver: front ring, open loading port, rear bridge, tang
-  M.brush(C.blued, 0.24, 1, 0);
-  M.lathe([[155, 9.9], [155, 15.6], [155.8, 16.6, 1], [157, 16.6], [220, 16.6], [221.2, 16.4, 1], [222, 15.4], [222, 14]], { seg: 44 });
-  M.brush(C.bright, 0.3, 1, 0); M.lathe([[176, 9.0], [160, 9.2], [157, 10.2, 1], [155, 10.6]], { seg: 32 }); M.brush(0x060606, 0.6, 0.4, 0); M.lathe([[214, 0.1], [214, 6.2], [176, 6.4], [176, 9.0]], { seg: 24 });
-  M.brush(C.blued, 0.24, 1, 0);
-  M.lathe([[36, 9.6], [36, 14.8], [37, 16.2, 1], [38.2, 16.4], [76, 16.4], [77.2, 16.2, 1], [78, 14.8], [78, 9.6]], { seg: 44 }); M.brush(C.bright, 0.32, 1, 0); M.lathe([[78, 9.7], [36, 9.7]], { seg: 32 });
-  M.brush(C.blued, 0.24, 1, 0);
-  const wall = (a0, a1) => { const P = [...arc(0, 0, 16.4, a0, a1, 10), ...arc(0, 0, 10.2, a1, a0, 10)], n = P.length; const ring = z => P.map((p, i) => [p[0], p[1], z, i === 0 || i === 10 || i === 11 || i === n - 1 ? 0.9 : 0]); M.loft([ring(77), ring(110), ring(156)], {}); };
-  wall(-1.62, 0.42); wall(-Math.PI - 0.02 + 0.52 - 0.0, -1.62); // left wall high, right wall cut low so the case can leave
-  { const rings = [[36, 12.6, -13], [20, 12.4, -11.5], [0, 11.4, -11.5], [-16, 8.6, -14.5], [-27, 6.2, -17], [-31, 3.6, -18.6]].map(([z, w, y]) => roundRect(w * 2, 9, 2.4, 3, 0, y - 1.5).map(p => [p[0], p[1], z])).reverse(); M.loft(rings, { capA: true, capB: true }); }
-  // recoil lug and guard screw stay inside the wood; bolt stop on the left side of the bridge
-  M.at(16.5, 1.5, 46, 0, 0, 0, m => m.box(0, 0, 0, 4.4, 8.5, 24, 1.1)); M.at(18.6, 1.5, 38, 0, 0, 0, m => m.box(0, 0, 0, 2.4, 11, 7, 0.8));
-  // follower inside the magazine
-  M.brush(C.bright, 0.38, 1, 0); M.box(0, -15.4, 116, 13, 2, 74, 0.6);
-
+export const ribs = (n, depth, duty = 0.5) => (a, z, r) => r - depth * smooth(duty - 0.12, duty + 0.12, Math.abs(((a / TAU * n) % 1 + 1) % 1 - 0.5) * 2);
+/** Scope, rings and bases. The top of whatever it stands on is at y = 12 .. 16. */
+export function buildScope(M, bases = [[41, 73, 57], [168, 208, 187]]) {
+  const Y = RIFLE.scopeY * 1000;
   // ---- mounts: bases on ring and bridge, split rings with hex screws
   M.brush(C.blackSoft, 0.42, 0.85, 0);
-  for (const [za, zb, zr] of [[41, 73, 57], [168, 208, 187]]) {
+  for (const [za, zb, zr] of bases) {
     M.extrude([[-10.2, 12], [10.2, 12], [10.6, 17.5], [8.6, 22.4], [-8.6, 22.4], [-10.6, 17.5]], za, zb, { bevel: 0.9 });
     M.extrude([[-9.4, 22], [9.4, 22], [8.2, 27], [12.4, 36], [-12.4, 36], [-8.2, 27]], zr - 6.5, zr + 6.5, { bevel: 0.7 });
     M.lathe([[zr - 6.5, 15.2], [zr - 6.5, 18.0], [zr - 5.8, 18.7, 1], [zr - 5, 18.8], [zr + 5, 18.8], [zr + 5.8, 18.7, 1], [zr + 6.5, 18.0], [zr + 6.5, 15.2]], { seg: 44, y: Y });
@@ -126,6 +97,41 @@ function buildMetal() {
   const turret = (m, h, R) => { m.brush(C.black, 0.36, 0.25, 0); m.lathe([[16.4, R + 1.4], [18.6, R + 1.4], [19.2, R + 0.9, 1], [19.4, R - 0.6]], { seg: 40 }); m.lathe([[19.4, R - 0.6], [20.0, R - 0.1, 0.9], [20.4, R], [23.5, R], [23.8, R - 0.4]], { seg: 40 }); m.lathe([[23.8, R - 0.4], [24.2, R + 0.4], [h - 3.2, R + 0.4], [h - 2.8, R - 0.4]], { seg: 144, mod: (a, z, r, i) => i === 1 || i === 2 ? r - 0.8 * smooth(-0.3, 0.3, Math.cos(a * 36)) : r }); m.lathe([[h - 2.8, R - 0.4], [h - 2.4, R, 0.6], [h - 0.8, R], [h, R - 0.8, 1], [h, R - 3], [h - 0.5, R - 3.4], [h - 0.5, 0.01]], { seg: 40 }); };
   M.at(0, Y, 119, -Math.PI / 2, 0, 0, m => { turret(m, 39, 11.6); m.brush(C.white, 0.6, 0, 0); m.box(0, 6.6, 38.6, 0.8, 3.2, 0.3); });
   M.at(0, Y, 119, 0, -Math.PI / 2, 0, m => turret(m, 36, 11.0)); M.at(0, Y, 119, 0, Math.PI / 2, 0, m => { turret(m, 34, 13.0); m.brush(C.red, 0.5, 0, 0); m.lathe([[33.4, 2.2], [33.9, 1.9], [34, 0.01]], { seg: 14 }); });
+}
+function buildMetal() {
+  const M = new Mesher(0.001);
+  // ---- barrel, slim hunting contour, recessed crown
+  M.brush(C.blued, 0.26, 1, 0);
+  M.lathe([[221, 14.4], [222.2, 14.6, 1], [223, 14.6], [250, 14.6], [251.5, 14.4, 1], [258, 13.4], [280, 12.0], [310, 11.1], [350, 10.4], [420, 9.75], [520, 9.1], [640, 8.55], [760, 8.1], [796, 8.0], [798.6, 7.85, 0.6], [799.8, 7.1, 1], [800, 6.4], [799.6, 5.4], [798.2, 4.7, 1], [797.6, 4.1]], { seg: 40 });
+  M.brush(0x050505, 0.8, 0.2, 0); M.lathe([[797.6, 4.1], [780, 4.0], [740, 3.9], [739, 0.01]], { seg: 20 });
+  // ---- iron sights: folding leaf on a banded base, ramp, hood and a brass bead
+  M.brush(C.blued, 0.34, 1, 0);
+  M.lathe([[366, 10.6], [367, 11.9, 1], [368, 11.9], [398, 11.6], [399, 11.6, 1], [400, 10.4]], { seg: 36 });
+  M.extrude([[-6.5, 10], [6.5, 10], [5.2, 14.6], [-5.2, 14.6]], 368, 398, { bevel: 0.7 });
+  M.at(0, 0, 386, -0.12, 0, 0, m => m.extrude([[-7.2, 13.5], [7.2, 13.5], [7.2, 21], [6, 22.4], [1.5, 22.4], [0, 19.4], [-1.5, 22.4], [-6, 22.4], [-7.2, 21]], -0.9, 0.9, { bevel: 0.3 }));
+  M.brush(C.white, 0.6, 0, 0); M.box(0, 16.5, 384.9, 0.9, 4.2, 0.3);
+  M.brush(C.blued, 0.34, 1, 0);
+  { const rings = [742, 752, 762, 772, 782, 791, 793.5].map((z, i) => { const h = [8.2, 10.4, 13, 14.8, 15.4, 15.4, 14.4][i], w = [3.6, 3.9, 4.1, 4.2, 4.2, 4.2, 3.8][i]; return roundRect(w * 2, h - 2, 1.0, 2, 0, 2 + (h - 2) / 2 + 2).map(p => [p[0], p[1], z, 0.4]); }); M.loft(rings, { capA: true, capB: true }); }
+  M.lathe([[771, 6.9], [771.6, 7.7, 1], [774, 7.7], [790, 7.7], [791.4, 7.6, 1], [792, 6.9], [791, 6.7], [772, 6.7], [771, 6.9]], { seg: 22, y: 21, a0: -0.62, a1: Math.PI + 0.62 });
+  M.box(0, 17.6, 783, 1.6, 6, 2.2, 0.3); M.brush(C.brass, 0.25, 1, KIND.BRASS); M.ball(0, 21.2, 782.4, 1.25, 1.25, 1.25, 12, 8);
+
+  // ---- receiver: front ring, open loading port, rear bridge, tang
+  M.cut();   // everything before this is the barrel and its sights
+  M.brush(C.blued, 0.24, 1, 0);
+  M.lathe([[155, 9.9], [155, 15.6], [155.8, 16.6, 1], [157, 16.6], [220, 16.6], [221.2, 16.4, 1], [222, 15.4], [222, 14]], { seg: 44 });
+  M.brush(C.bright, 0.3, 1, 0); M.lathe([[176, 9.0], [160, 9.2], [157, 10.2, 1], [155, 10.6]], { seg: 32 }); M.brush(0x060606, 0.6, 0.4, 0); M.lathe([[214, 0.1], [214, 6.2], [176, 6.4], [176, 9.0]], { seg: 24 });
+  M.brush(C.blued, 0.24, 1, 0);
+  M.lathe([[36, 9.6], [36, 14.8], [37, 16.2, 1], [38.2, 16.4], [76, 16.4], [77.2, 16.2, 1], [78, 14.8], [78, 9.6]], { seg: 44 }); M.brush(C.bright, 0.32, 1, 0); M.lathe([[78, 9.7], [36, 9.7]], { seg: 32 });
+  M.brush(C.blued, 0.24, 1, 0);
+  const wall = (a0, a1) => { const P = [...arc(0, 0, 16.4, a0, a1, 10), ...arc(0, 0, 10.2, a1, a0, 10)], n = P.length; const ring = z => P.map((p, i) => [p[0], p[1], z, i === 0 || i === 10 || i === 11 || i === n - 1 ? 0.9 : 0]); M.loft([ring(77), ring(110), ring(156)], {}); };
+  wall(-1.62, 0.42); wall(-Math.PI - 0.02 + 0.52 - 0.0, -1.62); // left wall high, right wall cut low so the case can leave
+  { const rings = [[36, 12.6, -13], [20, 12.4, -11.5], [0, 11.4, -11.5], [-16, 8.6, -14.5], [-27, 6.2, -17], [-31, 3.6, -18.6]].map(([z, w, y]) => roundRect(w * 2, 9, 2.4, 3, 0, y - 1.5).map(p => [p[0], p[1], z])).reverse(); M.loft(rings, { capA: true, capB: true }); }
+  // recoil lug and guard screw stay inside the wood; bolt stop on the left side of the bridge
+  M.at(16.5, 1.5, 46, 0, 0, 0, m => m.box(0, 0, 0, 4.4, 8.5, 24, 1.1)); M.at(18.6, 1.5, 38, 0, 0, 0, m => m.box(0, 0, 0, 2.4, 11, 7, 0.8));
+  // follower inside the magazine
+  M.brush(C.bright, 0.38, 1, 0); M.box(0, -15.4, 116, 13, 2, 74, 0.6);
+
+  buildScope(M);
 
   // ---- trigger guard, floor plate, trigger
   M.brush(C.blued, 0.3, 1, 0);

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Mesher, smooth } from './geom.js';
 import { KIND } from './rifle.js';
 import { GLSL_NOISE } from './materials.js';
+import { SKIN_GLSL, skinTime } from '../shop/skins.js';
 
 export const BULLET = { len: 0.032, r: 0.0037, tip: 0.0165 };
 /** Tip towards +Z, centre near the origin, real size in metres. */
@@ -34,4 +35,14 @@ export class Tufts {
   burst(at, nrm, color, size) { this.t = 0; this.size = size; this.mesh.visible = true; const c = new THREE.Color(); for (let i = 0; i < this.n; i++) { const q = this.p[i], r = () => Math.random() - 0.5; q.p.set(at.x + r() * size * 0.12, at.y + r() * size * 0.12, at.z + r() * size * 0.12); q.v.set(nrm.x + r() * 1.7, nrm.y + r() * 1.7 + 0.35, nrm.z + r() * 1.7).multiplyScalar(size * (0.8 + 3.0 * Math.random() ** 2)); q.a.set(r(), r(), r()).normalize(); q.w = r() * 14; q.r = Math.random() * 6; q.l = size * (0.030 + 0.065 * Math.random()); this.mesh.setColorAt(i, c.setRGB(color[0], color[1], color[2]).multiplyScalar(0.9 + 1.0 * Math.random())); } this.mesh.instanceColor.needsUpdate = true; this.update(0); }
   update(dt) { if (this.t > 6) { this.mesh.visible = false; return; } this.t += dt; const f = Math.exp(-dt * 3.4), o = this.o; this.p.forEach((q, i) => { q.v.multiplyScalar(f); q.v.y -= dt * 0.35 * this.size; q.p.addScaledVector(q.v, dt); q.r += q.w * dt * 0.4; o.position.copy(q.p); o.quaternion.setFromAxisAngle(q.a, q.r); o.scale.set(q.l * 0.040, q.l, q.l); o.updateMatrix(); this.mesh.setMatrixAt(i, o.matrix); }); this.mesh.instanceMatrix.needsUpdate = true; }
   dispose() { this.mesh.geometry.dispose(); this.mat.dispose(); this.mesh.dispose(); }
+}
+
+/** The same tail behind a bullet out of The Universe: a tear in the air, and one sees through it. It goes into the depth, so that the depth of field leaves the stars in it sharp. */
+export function cosmicTrail(trail) {
+  return new THREE.ShaderMaterial({ name: 'bullet-trail, universe', transparent: true, depthWrite: true, uniforms: { ...trail.material.uniforms, uSkin: { value: 14 }, uGlow: { value: 1 }, uSkinT: skinTime },
+    vertexShader: 'uniform float uR, uL, uS; varying vec2 q; varying vec3 vN, vViewPosition; void main(){ q = uv; float t = uv.y, r = uR * (.8 + 2.6 * sqrt(t) + .7 * sin(t * 19. - uS * 7.) * t) * (1. - .55 * t * t); vec3 p = vec3(position.xy * r, position.z * uL * 1.7); p.xy += uR * 1.3 * t * vec2(sin(t * 13. - uS * 5.), cos(t * 11. - uS * 5.)); vec4 v = modelViewMatrix * vec4(p, 1.); vViewPosition = -v.xyz; vN = normalMatrix * vec3(position.xy, .2); gl_Position = projectionMatrix * v; }',
+    fragmentShader: `varying vec2 q; varying vec3 vN, vViewPosition; uniform float uS, uA; ${SKIN_GLSL} void main(){ vec3 v = normalize(vViewPosition); float f = abs(dot(normalize(vN), v)), n = sk_n(vec3(q.x * 6.283, q.y * 9. - uS * 2.2, 3.)); float a = smoothstep(.05, .5, f - .35 * n * q.y) * smoothstep(1., .35, q.y + .3 * n) * smoothstep(.0, .04, q.y) * uA; if (a < .1) discard; vec3 c = sk_space(normalize((vec4(-v, 0.) * viewMatrix).xyz), uSkinT) * 1.5; c += mix(vec3(.10, .55, 1.), vec3(.85, .25, 1.), .5 + .5 * sin(q.y * 9. - uS)) * pow(1. - f, 2.) * 1.6; gl_FragColor = vec4(c, min(1., a * 1.4));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    }` });
 }
