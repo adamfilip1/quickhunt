@@ -50,6 +50,7 @@ export async function createWorld({ renderer, map, quality = 'high', onProgress 
     /** Adds something that moves. { still: true } for things that never move (nests): they go into the big shadow map instead. */
     addDynamic(o, { still = false } = {}) { scene.add(o); if (still) { frozen.add(o); dirty = true; } else dynamic.add(o); }, removeDynamic(o) { scene.remove(o); if (frozen.delete(o)) dirty = true; dynamic.delete(o); },
     /** Lights a MeshStandardMaterial like the forest. material.userData.heat 0..1: how warm it is in the thermal scope (skinned meshes: 1 by default). */
+    stand: list => props.stand(list),
     patchMaterial: m => patchMaterial(m, U, { WORLD_TAPS: q.taps }),
     setBenders(list = []) { for (let i = 0; i < 8; i++) { const b = list[i], v = U.uBend.value[i]; if (b) v.set(b.x, b.z, b.r ?? 1, b.strength ?? 1); else v.set(0, 0, 0, 0); } },
     scareBirds: (x, z) => fx.scareBirds(x, z), circleCrows: (x, z, s) => fx.circleCrows(x, z, s), get fx() { return fx; },

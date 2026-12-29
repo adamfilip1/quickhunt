@@ -7,6 +7,8 @@ import { PHASE, LAG, PREY_HZ, AIM_HZ, ACT } from './config.js';
 import { freshState } from '../animals/controller.js';
 
 export const POSE = packer({ x: 0.01, y: 0.01, z: 0.01, yaw: 'angle', pitch: 0.02, roll: 0.02, v: 0.02, ph: 0.005, act: 'int', at: 0.02, cr: 0.05, hy: 0.03, hp: 0.03, vis: 0.02, talk: 0.05, sink: 0.02, hang: 'int' });
+/** The network carries plain JSON: one undefined and none of my events would arrive for a while. */
+const said = data => data.map(v => v === undefined || Number.isNaN(v) ? null : v);
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 
 /** What I hear about one animal that somebody else moves: rows with a time, drawn a moment later and smoothly. */
@@ -33,8 +35,8 @@ export class Session {
   said(id) { if (!this.isBot(id)) return this.net.peers.get(id)?.state; const z = this.hostPeer?.state.z?.[id]; return z && { p: z[0], pt: z[1], h: z[2], c: z[3] }; }
 
   /** Tell everybody (me included) that I did something. from: only the host may speak for its bots. */
-  send(type, ...data) { this.ring.push(type, 0, ...data); }
-  sendAs(from, type, ...data) { this.ring.push(type, from === this.id ? 0 : from, ...data); }
+  send(type, ...data) { this.ring.push(type, 0, ...said(data)); }
+  sendAs(from, type, ...data) { this.ring.push(type, from === this.id ? 0 : from, ...said(data)); }
 
   /** Every frame. */
   tick(dt) {
@@ -53,7 +55,7 @@ export class Session {
     this.on.event?.(from, type, data);
   }
   runHost(dt, now) {
-    const net = this.net, h = this.host; h.sync([...net.peers.values()].map(p => ({ id: p.id, name: p.state.name || 'Hunter', look: p.state.look | 0, online: p.me || (p.online !== false) }))); h.tick();
+    const net = this.net, h = this.host; h.sync([...net.peers.values()].map(p => ({ id: p.id, name: p.state.name || 'Hunter', look: p.state.look | 0, wear: p.state.wear, online: p.me || (p.online !== false) }))); h.tick();
     const remote = []; for (const id of h.m.Y) { if (this.isBot(id)) continue; const st = this.preyState(id, 0), sp = speciesOf(h.m, id); if (!st || !sp) continue; if (h.m.ph === PHASE.HUNT && st.act === ACT.DEAD) h.deadAt[id] ||= now; /* the news of its death got lost with the old host */ remote.push({ id, sp, state: st, vx: Math.sin(st.yaw) * st.v, vz: Math.cos(st.yaw) * st.v, clones: this.copies(id).map(c => ({ ...freshState(), x: c[0], z: c[1], y: this.map.heightAt(c[0], c[1]), yaw: c[2], v: c[3] })) }); } this.sim.update(dt, remote);
     if (h.dirty && now - this.mAt > 60) { h.dirty = false; this.mAt = now; net.set({ m: h.m, t: Math.round(now) }); } else if (now - this.tAt > 300) { this.tAt = now; net.set({ t: Math.round(now) }); }
     const ph = h.m.ph; if (now - this.wAt > 125) { this.wAt = now; if (ph === PHASE.HIDE || ph === PHASE.HUNT || ph === PHASE.SHOWDOWN) net.set(this.sim.publish()); else if (net.peers.get(this.id).state.b) net.set({ b: null }); }

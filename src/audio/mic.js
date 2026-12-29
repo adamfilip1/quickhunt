@@ -36,7 +36,7 @@ export function createMic({ onSyllable = () => {}, onLevel = () => {}, onState =
       timer = setInterval(() => { const t = ctx?.currentTime ?? 0; if (!stream || t === seen) return; seen = t; analyser.getFloatTimeDomainData(window_); detector.frame(window_, t); }, 16);
       for (const t of s.getTracks()) t.addEventListener('ended', () => { if (stream === s) stop(); });                                            // unplugged
       safely(onState)('on'); return 'on';
-    } catch { stop(); return 'unavailable'; }
+    } catch (e) { console.warn('microphone', e); stop(); return 'unavailable'; }
   }
 
   /** Stop listening and give the microphone back (the browser's recording light goes out). */

@@ -31,5 +31,6 @@ export function phase(s, m, { frame = 0, quality = '' } = {}) {
 export function joined(kind, invited, alone) { if (kind === 'solo') return; if (!invited) { count('lobby/zalozil', 'Založil lobby pro kamarády', true); return; } let n = 0; const t = setInterval(() => { const a = alone(); if (a === null) clearInterval(t); else if (!a) { clearInterval(t); count('pozvanka/pripojen', 'Přišel přes pozvánku a spojil se s ostatními'); } else if (++n > 25) { clearInterval(t); count('pozvanka/nikdo-tam-nebyl', 'Přišel přes pozvánku, ale s nikým se nespojil'); } }, 1000); }
 export const augment = id => count('augment/' + id, 'Vybraný augment', true);
 export const kit = id => count('schopnost/' + id, 'Vybraná schopnost střelce', true);
+export const armory = what => count('zbrojnice/' + what, what === 'otevrena' ? 'Otevřel zbrojnici' : 'Koupil si ve zbrojnici za žaludy', what !== 'otevrena');
 export const microphone = on => on ? count('mikrofon', 'Zapnul si mikrofon') : trouble('mikrofon');
 export const loaded = () => count('nacteno', 'Hra se načetla'), failed = trouble; export { note };

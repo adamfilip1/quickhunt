@@ -122,6 +122,8 @@ export function createSniperView({ renderer, pipeline, world, camera, audio = nu
     /** Load the golden bullet: the next shot carries mods.golden = 1. */
     golden(on = true) { if (on && !golden) play('goldenLoad'); golden = on; }, get isGolden() { return golden; },
     setSensitivity(v, scopedFactor = 1) { sens = v; sens2 = scopedFactor; }, setLook(v) { look = v; }, setBy(v) { by = v; },
+    /** A number from shop/skins.js. */
+    setSkin(n) { U.uSkin.value = n | 0; },
     setNest, setMods(m) { M = { ...baseMods(), ...m }; zoomI = Math.min(zoomI, zooms().length - 1); },
     /** Hide while another camera is live (bullet cam, gulag). When the view comes back after a shot the bolt still has to be worked, just faster. */
     setVisible(v) { if (v === visible) return; visible = v; rig.visible = v; scope.enabled = eye.enabled = false; fx.setVisible(v); if (v) { if (cyc < 1 || (hidT > 0 && !cased)) { if (stroke && !auto()) { cyc = Math.min(cyc, 0.16); cycSpeed = Math.max(1, cycD * (1 - cyc) / (0.95 * Math.max(0.7, M.bolt))); } } rec.p = rec.vp = rec.y = rec.vy = rec.z = rec.vz = 0; S.raise = Math.min(S.raise, 0); S.scoped = false; } else { heart?.stop?.(); heart = null; S.holding = false; } },
@@ -133,8 +135,9 @@ export function createSniperView({ renderer, pipeline, world, camera, audio = nu
 
   function passes(dt, e, tn) {
     S.canFire = cyc >= 1 && visible && blindOn < 0.5; const u = scope.u, near = smooth(0.42, 1, S.raise); scope.enabled = near > 0.001; heat += ((S.thermal && S.scoped ? 1 : 0) - heat) * (1 - Math.exp(-dt * 16)); opts.thermal = heat < 0.01 ? 0 : heat;
+    opts.band = null; u.uBand.value.set(0, 1);
     if (scope.enabled) {
-      if (S.scoped) { const t = clamp((time - scopedAt) / 0.16, 0, 1), k = rec.p / (tn + 0.02); u.uCircle.value.set(rec.y / (tn + 0.02) * -0.25, k * 0.16, lerp(0.80, CIRCLE, out3(t)) * (1 + clamp(rec.z * 2.2, -0.1, 0.35)), 1); u.uPupil.value.set(pup.x, pup.y, 1.17 - 0.5 * Math.min(1, pup.z + Math.abs(rec.z) * 5), 0.10 + 0.20 * pup.z + 0.08 * Math.min(1, Math.hypot(pup.x, pup.y))); u.uView.value.set(0.001 / tn, zoomC, 1, 0.15); }
+      if (S.scoped) { const t = clamp((time - scopedAt) / 0.16, 0, 1), k = rec.p / (tn + 0.02); u.uCircle.value.set(rec.y / (tn + 0.02) * -0.25, k * 0.16, lerp(0.80, CIRCLE, out3(t)) * (1 + clamp(rec.z * 2.2, -0.1, 0.35)), 1); u.uPupil.value.set(pup.x, pup.y, 1.17 - 0.5 * Math.min(1, pup.z + Math.abs(rec.z) * 5), 0.10 + 0.20 * pup.z + 0.08 * Math.min(1, Math.hypot(pup.x, pup.y))); u.uView.value.set(0.001 / tn, zoomC, 1, 0.15); { const c = u.uCircle.value, e = c.z * 1.1, w = 0.5 / camera.aspect, B = u.uBand.value.set(clamp(0.5 + (c.x - e) * w, 0, 1), clamp(0.5 + (c.x + e) * w, 0, 1)); if (B.y - B.x < 0.97) opts.band = B; /* on a wide screen almost half of the forest would be drawn for nothing */ } }
       else { V.set(0, RIFLE.scopeY, RIFLE.ocularZ).applyMatrix4(R.root.matrixWorld).applyMatrix4(camera.matrixWorldInverse); const z = Math.max(0.02, -V.z); u.uCircle.value.set(V.x / z / tn, V.y / z / tn, RIFLE.ocularR * 1.03 / z / tn, 0); u.uView.value.set(0.001 / tn, zoomC, near * 0.97, 0.10 * near * near); }
       const seen = smooth(0.05, 0.25, time - scopedAt); u.uRet.value.set(seen, 0.95, heat > 0.5 ? 1 : 0, clamp(Math.abs(rec.vp) * 0.5 + kick.t * 0, 0, 1)); u.uFlash.value = Math.max(0, 1 - fired / 0.09) * (cyc < 1 ? 1.4 : 0);
       // sun: ghosts and veil when it stands near the picture

@@ -20,8 +20,8 @@ float sn_number(vec2 p, float n, float w){ float v = 9.; int k = int(n + .5); fl
 // The world around the tube is far out of focus, so a small picture of it will do: first a quarter of the size, then a wide soft disc. (On a sharp screen the same disc
 // at full size cost more than anything else in the frame.) Stored as square roots.
 const SMALL_FRAG = /* glsl */`
-precision highp float; varying vec2 vUv; uniform sampler2D tInput; uniform vec2 uTexel;
-void main(){ vec3 a = vec3(0.); for (int i = 0; i < 4; i++) { vec3 c = texture2D(tInput, vUv + vec2(i < 2 ? -1. : 1., i == 0 || i == 2 ? -1. : 1.) * uTexel).rgb; a += c * c; } gl_FragColor = vec4(sqrt(a * .25), 1.); }`;
+precision highp float; varying vec2 vUv; uniform sampler2D tInput; uniform vec2 uTexel, uBand; // uBand: the strip behind the glass, the only part of the forest that was drawn. Beyond it: its mirror image
+void main(){ vec3 a = vec3(0.); for (int i = 0; i < 4; i++) { vec2 p = vUv + vec2(i < 2 ? -1. : 1., i == 0 || i == 2 ? -1. : 1.) * uTexel; p.x = p.x < uBand.x ? min(uBand.y, 2. * uBand.x - p.x) : p.x > uBand.y ? max(uBand.x, 2. * uBand.y - p.x) : p.x; vec3 c = texture2D(tInput, p).rgb; a += c * c; } gl_FragColor = vec4(sqrt(a * .25), 1.); }`;
 const FAR_FRAG = /* glsl */`
 precision highp float; varying vec2 vUv; uniform sampler2D tInput; uniform vec2 uTexel; uniform vec4 uView;
 void main(){ vec3 a = vec3(0.); vec2 k = vec2(uTexel.x / uTexel.y, 1.) * .5 * uView.w; for (int i = 0; i < 36; i++) { float n = float(i) + .5, l = sqrt(n / 36.), t = n * 2.39996; vec3 c = texture2D(tInput, vUv + vec2(cos(t), sin(t)) * l * k).rgb; a += c * c; } gl_FragColor = vec4(sqrt(a / 36.), 1.); }`;
@@ -140,9 +140,9 @@ void main(){
 const v4 = (a = 0, b = 0, c = 0, d = 0) => ({ value: new THREE.Vector4(a, b, c, d) });
 /** Scope look. Push the returned object into pipeline.finalPasses. */
 export function createScopePass(tex) {
-  const u = { tInput: { value: null }, tFar: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, tLens: { value: tex.lens }, uCircle: v4(0, 0, 0.93, 0), uPupil: v4(0, 0, 1.16, 0.12), uView: v4(0.004, 4, 0, 0), uRet: v4(1, 0.9, 0, 0), uSun: v4(), uLead: v4(), uRange: v4(), uFlash: { value: 0 } };
+  const u = { tInput: { value: null }, tFar: { value: null }, uResolution: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, tLens: { value: tex.lens }, uCircle: v4(0, 0, 0.93, 0), uPupil: v4(0, 0, 1.16, 0.12), uView: v4(0.004, 4, 0, 0), uRet: v4(1, 0.9, 0, 0), uSun: v4(), uLead: v4(), uRange: v4(), uFlash: { value: 0 }, uBand: { value: new THREE.Vector2(0, 1) } };
   const step = (name, fragmentShader, more) => ({ div: 4, material: new THREE.ShaderMaterial({ name, uniforms: { tInput: { value: null }, uTexel: { value: new THREE.Vector2() }, ...more }, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false }) });
-  const pre = { on: () => u.uView.value.w > 0.002, into: u.tFar, steps: [step('scope-small', SMALL_FRAG), step('scope-far', FAR_FRAG, { uView: u.uView })] };
+  const pre = { on: () => u.uView.value.w > 0.002, into: u.tFar, steps: [step('scope-small', SMALL_FRAG, { uBand: u.uBand }), step('scope-far', FAR_FRAG, { uView: u.uView })] };
   return { enabled: false, name: 'scope', u, pre, material: new THREE.ShaderMaterial({ name: 'scope-pass', uniforms: u, vertexShader: VERT, fragmentShader: SCOPE_FRAG, depthTest: false, depthWrite: false, toneMapped: false }) };
 }
 /** Spit, blindfold, flash. */

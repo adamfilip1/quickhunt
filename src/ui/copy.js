@@ -47,7 +47,7 @@ export const CUES = [
 export const HOWTO = [
   ['Be the animal', 'You get four random ones and a few seconds to choose. Everyone else picks an upgrade for the rifle.'],
   ['Run', 'You get a head start. Your map shows every nest, and an orange line means that one sees you. Sit still and the crows give you away. After half a minute the snipers get heat scopes, then buckshot.'],
-  ['Shut up', 'The animal\'s microphone is live. Say a word and everybody hears a cow, exactly where you are.'],
+  ['Shut up', 'The animal\'s microphone is live, that is why everybody has to switch one on. Say a word and everybody hears a cow, exactly where you are.'],
   ['Shoot, watch, argue', 'Right mouse button for the scope, left to fire, R for the next nest, Space for the trick you picked. Head or heart ends it at once, a leg makes it limp, a tail does nothing. Two hits at once are settled in the gulag.'],
 ];
 export const HOWTO_SCORE = 'The animal scores for every second it survives. Snipers score for every hit. Then someone else has to be the animal.';
@@ -61,13 +61,19 @@ export const KEYS = {
 };
 
 export const MIC_TEXT = {
-  why: 'When you are the animal your microphone is live. Talk and the animal makes noises. The snipers can hear where it comes from.',
-  off: 'Not checked yet. Your voice stays on this computer, only its loudness and pitch are shared.',
-  on: 'Talk normally. Everything above the line is a noise the snipers can hear.',
-  denied: 'The browser is blocking the microphone. Allow it next to the address bar, or play as a very quiet animal.',
-  missing: 'No microphone found. You will be a very quiet animal, which is technically an advantage.',
-  unavailable: 'This page is not allowed to use a microphone. You will be a very quiet animal.',
+  why: 'The animal needs a voice, and that is you. While you are the animal your microphone is live: every word becomes a noise, and the snipers hear where it comes from.',
+  off: 'Everybody has to switch it on before the hunt can start. Your voice never leaves this computer, only how loud and how high it is.',
+  asking: 'Your browser is asking for permission. Say yes.',
+  check: 'It is on. Now say something, so that we know it works. "Moo" is traditional.',
+  silent: 'We hear nothing at all. Unmute yourself, or choose another microphone next to the address bar.',
+  ok: 'It works. It only listens while you are the animal.',
+  denied: 'The browser is blocking the microphone. Allow it next to the address bar and try again.',
+  missing: 'No microphone found. Plug one in and try again.',
+  unavailable: 'This page is not allowed to use a microphone here.',
+  none: 'You play without a microphone. Your animal will talk all by itself. A lot.',
 };
+/** What the button says that has to be pressed next. */
+export const MIC_DO = { off: 'Turn on the microphone', asking: 'Say yes to the browser', check: 'Say something', silent: 'Say something', denied: 'Try the microphone again', missing: 'Try the microphone again', unavailable: 'Try the microphone again', none: 'I found a microphone', ok: 'Test it again' };
 
 export const TIER = { 1: ['silver', 'Silver'], 2: ['gold', 'Gold'], 3: ['prism', 'Prismatic'] };
 

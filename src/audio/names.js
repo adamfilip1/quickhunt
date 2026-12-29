@@ -90,6 +90,29 @@ export const NAMES = {
   meteorIn:       { g: 'kit', v: 1, max: 1, wet: 0.2, det: 0 },       // 2.6 s, ends with the impact
   meteorHit:      { g: 'kit', v: 1, max: 1, ref: 90, roll: 0.5, wet: 0.5, det: 0 },
 
+  // ------------------------------------------------------------------ the silly part of the arsenal (core/pranks.js) and the odd bullets (sniper/ammo.js)
+  jingle:         { g: 'fun', v: 0.62, max: 4, ref: 16, wet: 0.3 },   // the cat bell
+  shutter:        { g: 'fun', v: 0.6, max: 1, wet: 0 },               // a photo
+  pop:            { g: 'fun', v: 1, max: 2, ref: 40, wet: 0.5 },      // the balloon
+  slip:           { g: 'fun', v: 0.9, max: 2, ref: 34, wet: 0.35 },   // whoops
+  fallIn:         { g: 'fun', v: 0.8, max: 2, ref: 50, wet: 0.35, det: 0 }, // 1.35 s: something heavy is coming down
+  pianoHit:       { g: 'fun', v: 1, max: 2, ref: 70, roll: 0.6, wet: 0.5, det: 0 },
+  squish:         { g: 'fun', v: 1, max: 3, ref: 30, wet: 0.3 },      // a watermelon arrives
+  bees:           { g: 'fun', v: 0.8, max: 2, ref: 12, det: 0.02, loop: true },
+  disco:          { g: 'fun', v: 0.8, max: 1, ref: 30, wet: 0.35, det: 0, loop: true },
+  quack:          { g: 'fun', v: 0.9, max: 2, ref: 20, wet: 0.2 },
+  squeaky:        { g: 'fun', v: 0.8, max: 2, ref: 20, wet: 0.2 },
+  bonk:           { g: 'fun', v: 1, max: 2, ref: 24, wet: 0.3 },
+  crunch:         { g: 'fun', v: 0.9, max: 2, ref: 20, wet: 0.2 },
+  honk:           { g: 'fun', v: 0.8, max: 2, ref: 24, wet: 0.2 },
+  boing:          { g: 'fun', v: 0.8, max: 2, ref: 24, wet: 0.2 },
+
+  // ------------------------------------------------------------------ the last screen and the armory
+  chaching:       { g: 'show', bus: 'ui', v: 0.7, max: 2 },           // something was bought
+  suspense:       { g: 'show', bus: 'ui', v: 0.6, max: 1, det: 0, loop: true }, // a snare that waits for a name; handle.rate() for more suspense
+  reveal:         { g: 'show', bus: 'ui', v: 0.8, max: 2, det: 0.02 }, // the name
+  fanfare:        { g: 'show', bus: 'ui', v: 0.85, max: 1, det: 0 },  // the winner
+
   // ------------------------------------------------------------------ bullet cam (played by audio.bulletCam(), listed for tests)
   camStart:       { g: 'cam', bus: 'cam', v: 1, max: 1, wet: 0, det: 0 },
   camLoop:        { g: 'cam', bus: 'cam', v: 0.8, max: 1, wet: 0, det: 0, loop: true },

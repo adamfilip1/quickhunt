@@ -36,7 +36,7 @@ export function groundData(map) {
 
 const VERT = /* glsl */`varying vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const FRAG = /* glsl */`
-precision highp sampler2DArray; varying vec3 vP, vN; uniform sampler2DArray uGC, uGD; uniform sampler2D uW0, uW1, uSlow, uFast; uniform vec4 uWRect; uniform float uTile[6];
+precision highp sampler2DArray; varying vec3 vP, vN; uniform sampler2DArray uGC, uGD; uniform sampler2D uW0, uW1, uSlow, uFast; uniform vec4 uWRect; uniform float uTile[6], uFrost;
 ${NOISE}${LIGHT}
 void main() {
   vec3 V = cameraPosition - vP; float dist = length(V); V /= dist; vec2 P = vP.xz, dx = dFdx(P), dy = dFdy(P); float foot = max(length(dx), length(dy));
@@ -45,10 +45,11 @@ void main() {
   float w[6]; w[0] = a.r; w[1] = a.g + a.r * smoothstep(.56, .70, n2) * .5; w[2] = a.b * (.30 + 1.3 * n1) + a.r * smoothstep(.56, .72, n3) * .45; w[0] += a.b * smoothstep(.40, .66, n3) * .75; w[3] = a.a; w[4] = b.r * (.35 + 1.5 * n1) + a.r * smoothstep(.62, .78, n1 * .6 + n2 * .5) * .55; w[5] = b.g;
   int id[3]; float ww[3]; for (int k = 0; k < 3; k++) { id[k] = 0; ww[k] = -1.; for (int i = 0; i < 6; i++) if (w[i] > ww[k]) { ww[k] = w[i]; id[k] = i; } w[id[k]] = -2.; }
   vec4 C[3], D[3]; float hb[3]; float top = 0.;
-  for (int k = 0; k < 3; k++) { if (ww[k] < .04) { C[k] = vec4(0.); D[k] = vec4(.5, .5, 1., 1.); hb[k] = -9.; continue; }
+  for (int k = 0; k < 3; k++) { if (ww[k] < .04 || (k > 0 && ww[k] + .375 <= top - .16)) { C[k] = vec4(0.); D[k] = vec4(.5, .5, 1., 1.); hb[k] = -9.; continue; } // too little of it to come through between the stones and leaves of the others
     float l = float(id[k]), t = 1. / uTile[id[k]]; vec2 uv = P * t; vec2 gx = dx * t, gy = dy * t;
     float r = vnoise(P * .31 + l * 17.3) * 8., i = floor(r), f = r - i; vec2 oa = fract(sin(vec2(3., 7.) * (i + l)) * 43.7), ob = fract(sin(vec2(3., 7.) * (i + 1. + l)) * 43.7); // two shifted copies, so no repeat shows
-    vec4 ca = textureGrad(uGC, vec3(uv + oa, l), gx, gy), cb = textureGrad(uGC, vec3(uv + ob, l), gx, gy); f = smoothstep(.25, .75, f + .35 * (cb.a - ca.a)); C[k] = mix(ca, cb, f); D[k] = mix(textureGrad(uGD, vec3(uv + oa, l), gx, gy), textureGrad(uGD, vec3(uv + ob, l), gx, gy), f);
+    if (f < .22 || f > .78) { vec2 o = f < .5 ? oa : ob; C[k] = textureGrad(uGC, vec3(uv + o, l), gx, gy); D[k] = textureGrad(uGD, vec3(uv + o, l), gx, gy); } // reading a texture is what costs here: only one copy wherever the other one does not show
+    else { vec4 ca = textureGrad(uGC, vec3(uv + oa, l), gx, gy), cb = textureGrad(uGC, vec3(uv + ob, l), gx, gy); f = smoothstep(.36, .64, f + .24 * (cb.a - ca.a)); C[k] = mix(ca, cb, f); if (f < .02) D[k] = textureGrad(uGD, vec3(uv + oa, l), gx, gy); else if (f > .98) D[k] = textureGrad(uGD, vec3(uv + ob, l), gx, gy); else D[k] = mix(textureGrad(uGD, vec3(uv + oa, l), gx, gy), textureGrad(uGD, vec3(uv + ob, l), gx, gy), f); }
     hb[k] = ww[k] + (C[k].a - .5) * .75; top = max(top, hb[k]); }
   vec3 alb = vec3(0.); vec4 dt = vec4(0.); float hgt = 0., s = 0.; for (int k = 0; k < 3; k++) { float m = max(0., hb[k] - top + .16); alb += C[k].rgb * m; dt += D[k] * m; hgt += C[k].a * m; s += m; } alb /= s; dt /= s; hgt /= s;
   // large, slow changes of tone keep it alive from far away
@@ -58,7 +59,8 @@ void main() {
   float above, vis = canopy(vP, above); float sun = sunStatic(vP + vN * .03, .06, 0.) * sunDynamic(vP + vN * .02, .03) * smoothstep(-.05, .12, dot(vN, uSunDir)); sun *= mix(1., smoothstep(-.1, .55, hgt + max(dot(N, uSunDir), 0.) - .15), .6);
   // blades and leaves beyond the drawn plants: tall grass keeps its colour far away
   float tall = b.b * smoothstep(.02, .10, foot); alb = mix(alb, vec3(.135, .125, .050) * (.7 + .6 * n1), tall * .8);
-  float nl = max(dot(N, uSunDir), 0.); vec3 c = alb * (uSunCol * (nl * sun * .31831) + ambient(N, vis) * cav); c += sparkle(N, V, rough + min(foot * 2., .25), .035 + .02 * wet, sun, vis * cav);
+  float shine = .035 + .02 * wet, rgf = rough + min(foot * 2., .25); if (uFrost > .001) { float ic = uFrost * smoothstep(-.1, .35, uFrost * 1.4 - .55 + n3 * .5 + (n1 - .47) * .9 + a.b * -.25), cr = smoothstep(.035, .0, abs(fract(n2 * 5. + n1 * 1.7) - .5) - .012 * dist * .05); alb = mix(alb, mix(vec3(.50, .60, .68), vec3(.80, .86, .90), smoothstep(.35, .75, n3 + hgt * .3)) * (1. - .22 * cr), ic * .9); N = normalize(mix(N, normalize(vN), ic * .82)); rgf = mix(rgf, .10 + .22 * n1, ic * .9); shine = mix(shine, .09, ic); cav = mix(cav, 1., ic * .8); }
+  float nl = max(dot(N, uSunDir), 0.); vec3 c = alb * (uSunCol * (nl * sun * .31831) + ambient(N, vis) * cav); c += sparkle(N, V, rgf, shine, sun, vis * cav);
   gl_FragColor = finish(c, vP, 1., 0.);
 }`;
 

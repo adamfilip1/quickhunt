@@ -28,7 +28,7 @@ export class Poser {
     this.asset = asset; this.sp = species; const B = asset.bones, n = B.length; this.n = n; this.par = Int16Array.from(B, b => b.parent); this.rest = new Float64Array(n * 3); this.off = new Float64Array(n * 3);
     B.forEach((b, i) => { for (let k = 0; k < 3; k++) { const v = b.pos.getComponent(k); this.rest[i * 3 + k] = v; this.off[i * 3 + k] = v - (b.parent >= 0 ? B[b.parent].pos.getComponent(k) : 0); } });
     this.L = new Float64Array(n * 4); this.W = new Float64Array(n * 4); this.P = new Float64Array(n * 3); this.S = new Float64Array(n).fill(1); this.T = [0, 0, 0]; this.M = new Float32Array(n * 16); this.seed = 0; this.extra = { sway: [0, 0, 0, 0], breath: 0, fan: 0, lift: 0, run: 0, pivot: 0 };
-    this.roles(B); this.measure(B);
+    this.roles(B); this.measure(B); this.big = 1; /* big head mode: how many times its size the head has */ this.skull = []; for (let i = Math.max(0, this.head); i < n; i++) if (i === this.head || this.skull.includes(this.par[i])) this.skull.push(i);
   }
   measure(B) {
     const f = this.asset.feet, R = this.rest, g = this.asset.base, sp = this.sp;
@@ -137,6 +137,7 @@ export class Poser {
     if (mode) this.act(mode, s, t, at, D, w);
     if (!dead && act === ACT.MOVE) this.liftTail();
     if (!dead) { this.fk(); this.look(clamp(s.hy || 0, -1.5, 1.5), clamp(s.hp || 0, -0.9, 0.9)); if (talk > 0.01) this.speak(talk); }
+    if (this.big !== 1) for (const i of this.skull) this.S[i] *= this.big;
     this.fk(); X.breath = dead ? 0 : (0.5 + 0.5 * sin(t * mix(1.7, 5.5, run))) * mix(0.010, 0.016, run) * Math.sqrt(this.asset.height); X.run = dead ? 0 : run; this.finish();
   }
   /** A tail does not hang into the ground: it is raised from its root until the tip is free. */

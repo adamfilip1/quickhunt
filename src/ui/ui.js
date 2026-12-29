@@ -1,15 +1,17 @@
 // The interface: DOM and CSS over the canvas. Entry point of src/ui, contract in SPEC.md 4.9, data shapes in README.md.
-import { h, add, flag } from './dom.js';
+import { h, s, add, flag } from './dom.js';
 import { installStyles } from './styles.js';
 import { keyText, volumeKnob, fullButton } from './parts.js';
 import { createHud } from './hud.js';
+import { createBets } from './bets.js';
 import { createStore, createSettings } from './settings.js';
 import { loading, title, lobby } from './menus.js';
+import { armory } from './armory.js';
 import { pickAnimal, pickAugment, pickKit, waiting, blindfold, dispute, benched, result, podium } from './rounds.js';
 
-const SCREENS = { loading, title, lobby, pickKit, pickAnimal, pickAugment, waiting, blindfold, dispute, benched, result, podium };
-const NEEDS_MOUSE = new Set(['title', 'lobby', 'pickKit', 'pickAnimal', 'pickAugment', 'result', 'podium']);
-const NO_MATCH = new Set(['', 'loading', 'title', 'lobby']);
+const SCREENS = { loading, title, lobby, armory, pickKit, pickAnimal, pickAugment, waiting, blindfold, dispute, benched, result, podium };
+const NEEDS_MOUSE = new Set(['title', 'lobby', 'armory', 'pickKit', 'pickAnimal', 'pickAugment', 'result', 'podium']);
+const NO_MATCH = new Set(['', 'loading', 'title', 'lobby', 'armory']);
 
 /**
  * @param {HTMLElement} root an empty element on top of the canvas
@@ -23,9 +25,9 @@ export function createUI(root, { on = () => {} } = {}) {
     set(k, v) { if (store.set(k, v)) { if (k === 'master' || k === 'muted') setTimeout(() => knob.paint()); on('settings', { key: k, value: v, values: { ...store.values } }); } },
     openSettings: () => settings(true), closeSettings: () => settings(false),
   };
-  const hud = createHud(ctx), panel = createSettings(ctx), stage = h('div.fg-layer'), cap = h('div.fg-layer', { role: 'status' }), toasts = h('div.fg-toasts', { role: 'status' });
+  const hud = createHud(ctx), slip = createBets(ctx), panel = createSettings(ctx), stage = h('div.fg-layer'), cap = h('div.fg-layer', { role: 'status' }), toasts = h('div.fg-toasts', { role: 'status' });
   const full = fullButton(), knob = volumeKnob(ctx), knocked = h('div.fg-knock', { hidden: true }); if (window.claude) root.classList.add('is-hosted');   // the platform has its own buttons in that corner
-  knob.el.append(full.el); add(root, hud.el, knocked, stage, cap, toasts, knob.el, panel.el); meters.add(hud.meter); meters.add(panel.meter);
+  knob.el.append(full.el); add(root, hud.el, knocked, stage, slip.el, cap, toasts, knob.el, panel.el); meters.add(hud.meter); meters.add(panel.meter);
   let cur = null, capSig = '', lastHud = null, settingsOpen = false, back = null;
 
   // ---- sounds for everything clickable, one listener each
@@ -67,6 +69,16 @@ export function createUI(root, { on = () => {} } = {}) {
     add(knocked, h('div', null, h('b', null, d.title), h('p', null, d.sub || ''), h('i'))); knockT = setTimeout(() => knock(null), d.seconds * 1000);
   }
 
+  /** Bees between me and the scope, for a while. */
+  function swarm(seconds) {
+    const box = h('div.fg-bees', { 'aria-hidden': 'true' }), R = (a, b) => a + Math.random() * (b - a); root.insertBefore(box, knocked); for (let i = 0; i < 17; i++) {
+      const b = s('svg', { viewBox: '0 0 40 30' }, s('ellipse', { cx: 15, cy: 8, rx: 5.5, ry: 8, transform: 'rotate(-24 15 8)', class: 'is-wing' }), s('ellipse', { cx: 24, cy: 7.5, rx: 5.5, ry: 8, transform: 'rotate(20 24 7.5)', class: 'is-wing' }), s('ellipse', { cx: 20, cy: 19, rx: 13, ry: 8.6, fill: '#f4b81c' }), s('path', { d: 'M13.5 11.700q-2.500 7.200 0 14.700h4.200q-2.300-7.500 0-15.900zM22.400 10.600q2 8.400 0 16.800h4.200q2.500-8.200 0-15.700z', fill: '#17120a' }), s('circle', { cx: 31.500, cy: 17.200, r: 4.700, fill: '#17120a' }), s('circle', { cx: 33.200, cy: 16.200, r: 1.300, fill: '#fff' })), size = R(26, 64), steps = [];
+      let x = Math.random() < 0.5 ? -10 : 108, y = R(10, 90), dir = 1; for (let k = 0; k <= 9; k++) { const nx = k === 9 ? (Math.random() < 0.5 ? -12 : 110) : R(12, 86), ny = R(10, 84); dir = nx > x ? 1 : -1; steps.push({ transform: `translate(${x.toFixed(1)}vw, ${y.toFixed(1)}vh) scale(${dir * size / 40}, ${size / 40}) rotate(${R(-18, 18).toFixed(0)}deg)`, easing: 'ease-in-out' }); x = nx; y = ny; } steps.push({ transform: `translate(${x}vw, ${y}vh) scale(${dir * size / 40}, ${size / 40})` }); box.append(b); b.animate?.(steps, { duration: seconds * 1000 * R(0.8, 1), fill: 'both' }); }
+    setTimeout(() => box.remove(), seconds * 1000);
+  }
+  /** Click: a photo has been taken. */
+  function snap() { const e = h('div.fg-snap', { 'aria-hidden': 'true' }, h('i')); root.insertBefore(e, knocked); setTimeout(() => e.remove(), 420); }
+
   /** Bullet cam caption. "Missed by 38 cm" is split so that the measurement gets the size it deserves. */
   function caption(d) {
     const sig = d ? [d.title, d.value, d.sub, d.tone, d.skip].join('|') : ''; if (sig === capSig) return; capSig = sig; flag(root, 'is-cine', !!d); cap.replaceChildren(); if (!d) return;
@@ -83,7 +95,7 @@ export function createUI(root, { on = () => {} } = {}) {
   }
 
   return {
-    screen, hud: hudUpdate, feed: hud.feed, toast, caption, settings, knock,
+    screen, hud: hudUpdate, feed: hud.feed, toast, caption, settings, knock, swarm, snap, bets: slip.update,
     /** Live microphone level for every meter on the screen: createMic({ onLevel: ui.mic }) */
     mic(level, threshold) { for (const m of meters) if (!m.el.hidden && m.el.isConnected) m.set(level, threshold); },
     /** Copy of the saved settings. */

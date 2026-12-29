@@ -1,6 +1,7 @@
 // A six-shot revolver built from lathed and extruded parts. Barrel along +Z, sights up (+Y), origin where the web of the hand meets the grip.
 import * as THREE from 'three';
 import { join } from './arena.js';
+import { SKIN_GLSL } from '../shop/skins.js';
 
 const V2 = (x, y) => new THREE.Vector2(x, y);
 /** Side profile (z forward, y up) extruded to a width with rounded edges. */
@@ -22,15 +23,16 @@ function build() {
   parts = { steel: join(steel), wood: join(wood), cyl: join(cyl), ham: join(ham), rounds: join(rounds), shell: join([new THREE.CylinderGeometry(0.0048, 0.0048, 0.03, 10), new THREE.CylinderGeometry(0.0058, 0.0058, 0.0016, 10).translate(0, -0.0155, 0)]) };
   return parts;
 }
-let mats = null;
-function materials() {
-  if (mats) return mats; const grainy = (m, code) => { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO; float hh(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); } float vn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(hh(i), hh(i + vec3(1, 0, 0)), f.x), mix(hh(i + vec3(0, 1, 0)), hh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hh(i + vec3(0, 0, 1)), hh(i + vec3(1, 0, 1)), f.x), mix(hh(i + vec3(0, 1, 1)), hh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + code); }; return m; };
+const mats = new Map();
+/** skin: a number from shop/skins.js. The patterns are made for a rifle, so they are a little smaller here. */
+function materials(skin = 0) {
+  if (mats.has(skin)) return mats.get(skin); const grainy = (m, code) => { m.onBeforeCompile = s => { s.uniforms.uSkin = { value: skin }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO, vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position; vOn = normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SKIN_GLSL + 'varying vec3 vO, vOn; float hh(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); } float vn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(hh(i), hh(i + vec3(1, 0, 0)), f.x), mix(hh(i + vec3(0, 1, 0)), hh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hh(i + vec3(0, 0, 1)), hh(i + vec3(1, 0, 1)), f.x), mix(hh(i + vec3(0, 1, 1)), hh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + code).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (uSkin > 0) { float mm = 0.; diffuseColor.rgb = skinAt(vO * 1.8, normalize(vOn), diffuseColor.rgb, roughnessFactor, mm); metalnessFactor = mm; }'); }; return m; };
   const steel = grainy(new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.95, roughness: 0.3 }), 'float wn = vn3(vO * 260.) * .5 + vn3(vO * 900.) * .5; roughnessFactor = clamp(roughnessFactor + (wn - .5) * .28, .12, 1.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .40, .37), smoothstep(.70, .92, vn3(vO * 120.)) * .5);');
   const wood = grainy(new THREE.MeshStandardMaterial({ color: 0x5b2f17, roughness: 0.42 }), 'float g = vn3(vec3(vO.x * 120., vO.y * 60., vO.z * 420.)); diffuseColor.rgb *= .55 + .75 * g; float ck = max(step(.5, fract((vO.y + vO.z) * 420.)), step(.5, fract((vO.y - vO.z) * 420.))); if (vO.y < -.026 && vO.y > -.072 && abs(vO.x) > .0125) { diffuseColor.rgb *= .62 + .4 * ck; roughnessFactor = .7; }');
-  mats = { steel, wood, brass: new THREE.MeshStandardMaterial({ color: 0xb98a3c, metalness: 0.9, roughness: 0.32 }) }; return mats;
+  const out = { steel, wood, brass: new THREE.MeshStandardMaterial({ color: 0xb98a3c, metalness: 0.9, roughness: 0.32 }) }; mats.set(skin, out); return out;
 }
 /** -> { root, cyl (pivot of the cylinder), swing(0..1) opens it, turn(k) sixths of a turn, hammer(0..1), muzzle:Vector3, rounds, shell geometry + material } */
-export function createRevolver() {
-  const P = build(), M = materials(), root = new THREE.Group(), mk = (g, m) => { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; return x; }; root.add(mk(P.steel, M.steel), mk(P.wood, M.wood)); const crane = new THREE.Group(); crane.position.set(0, 0.006, 0.05); root.add(crane); const cyl = new THREE.Group(); cyl.position.set(0, 0.0165, 0); crane.add(cyl); cyl.add(mk(P.cyl, M.steel)); const rounds = mk(P.rounds, M.brass); cyl.add(rounds); const ham = mk(P.ham, M.steel); ham.position.set(0, 0.032, -0.022); root.add(ham);
+export function createRevolver(skin = 0) {
+  const P = build(), M = materials(skin | 0), root = new THREE.Group(), mk = (g, m) => { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; return x; }; root.add(mk(P.steel, M.steel), mk(P.wood, M.wood)); const crane = new THREE.Group(); crane.position.set(0, 0.006, 0.05); root.add(crane); const cyl = new THREE.Group(); cyl.position.set(0, 0.0165, 0); crane.add(cyl); cyl.add(mk(P.cyl, M.steel)); const rounds = mk(P.rounds, M.brass); cyl.add(rounds); const ham = mk(P.ham, M.steel); ham.position.set(0, 0.032, -0.022); root.add(ham);
   return { root, cyl, rounds, muzzle: new THREE.Vector3(0, 0.0385, 0.215), swing(k) { crane.rotation.z = k * 1.45; crane.position.x = k * 0.006; }, turn(k) { cyl.rotation.z = k * Math.PI / 3; }, hammer(k) { ham.rotation.x = -k * 0.85; }, shell: { geo: P.shell, mat: M.brass }, dispose() { root.removeFromParent(); } };
 }

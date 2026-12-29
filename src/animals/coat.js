@@ -28,7 +28,7 @@ fl = (skinMatrix * vec4(fl, 0.)).xyz;
 #endif
 vec3 onn = normalize(objectNormal);
 float chest = max(0., 1. - distance(position, uChest.xyz) / uChest.w); if (aCoat.w < .1) transformed += onn * chest * chest * uBreath;
-if (aCoat.w > .8) { float k = uv.y * uv.y; float ln = aFlow.w; transformed += (uSway.xyz * k + uGrav * length(uSway.xyz) * k * .25) * uSway.w; fl = normalize(fl + uSway.xyz * k * .5); }
+if (aCoat.w > .8) { float k = uv.y * uv.y; float ln = aFlow.w; transformed += (uSway.xyz * k + uGrav * length(uSway.xyz) * k * .25) * uSway.w; fl = normalize(fl + uSway.xyz * k * .5 + 1e-4); } // never nothing: hair without a direction turned into a blinding white spot (the tail of the cow)
 #ifdef FUR_SHELL
 vH = aShell; float ln = uFurLen * aCoat.x; vec3 dir = normalize(onn * (1. - uLean) + fl * uLean + 1e-5); vec3 tip = normalize(dir + uGrav * uDroop + uGust);
 transformed += ln * aShell * mix(dir, tip, aShell); vFlowR = tip;

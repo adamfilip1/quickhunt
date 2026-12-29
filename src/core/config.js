@@ -1,6 +1,6 @@
 // Shared tuning. Pure data, Node-safe.
 export const GAME = 'Hunt and Shoot';
-export const VERSION = 6;               // bump when the network format changes
+export const VERSION = 7;               // bump when the network format changes
 export const MAX_SNIPERS = 10, MIN_SNIPERS = 3, MAX_HIDERS = 5;
 
 export const DEFAULTS = {
@@ -8,13 +8,14 @@ export const DEFAULTS = {
   hideSeconds: 10,      // 8 | 10 | 15
   pickSeconds: 12,
   resultSeconds: 9,
-  podiumSeconds: 20,
+  podiumSeconds: 16,    // after the winner is known
   laps: 1,              // how many times everybody is the animal
   hiders: 1,            // how many animals run at the same time
   botSkill: 'normal',   // easy | normal | hard
   bots: true,           // empty nests are filled by bots ...
   minSnipers: 3,        // ... up to this many snipers. With bots off only people play
   gulag: true, voice: true, augments: true,
+  parts: true,          // rifle parts from the armory (shop/items.js) count
   kitSeconds: 18,       // to pick what Space does, once per match
 };
 
@@ -42,7 +43,11 @@ export const SCORE = {
   duelBonus: 100,       // gulag winner, on top of both disputed hits
   longShot: 40,         // hit from beyond longShotM
   longShotM: 110,
+  award: 60,            // for every title handed out on the last screen: nobody has won before it is over
+  king: 100,            // for bringing down the animal of whoever wears the crown
 };
+/** Bets on a duel in the gulag: points of this match, nothing else. One press of a key puts step on somebody, up to max. Whoever is right gets it back twice. */
+export const BET = { step: 25, max: 150 };
 
 export const SNIPER = {
   bulletSpeed: 640,     // m/s

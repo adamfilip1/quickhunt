@@ -29,7 +29,7 @@ function hunterMaterial(kind, map, extra, uniforms) {
     Object.assign(s.uniforms, uniforms, { tGrain: { value: detailMap() } }); s.uniforms.uMats = { value: MATS.map(v => new THREE.Vector3(...v)) };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aMat; varying float vMat; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vRest = position;');
     let f = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vMat; varying vec3 vRest; uniform sampler2D tGrain; uniform vec3 uMats[${MATS.length}]; uniform float uRage; uniform vec3 uHead; uniform float uFlash;`);
+      varying float vMat; varying vec3 vRest; uniform sampler2D tGrain; uniform vec3 uMats[${MATS.length}]; uniform float uRage; uniform vec3 uHead; uniform float uFlash; uniform vec4 uLamp;`);
     f = f.replace('#include <map_fragment>', `#include <map_fragment>
       int mi = int(vMat + .5); vec3 surf = uMats[mi]; vec3 gr = texture2D(tGrain, vMapUv * ${kind === 'skin' ? '26.' : '70.'}).rgb - .5;
       ${kind === 'skin' ? `if (mi == 0) { float up = clamp((vRest.y - uHead.y + .10) / .30, 0., 1.), k = smoothstep(up - .12, up + .12, uRage * 1.24 - .12); vec3 hot = diffuseColor.rgb * vec3(1.06, .33, .27) + vec3(.03, 0., 0.); diffuseColor.rgb = mix(diffuseColor.rgb, hot, k * .74); diffuseColor.rgb *= 1. + gr.r * .10; }
@@ -41,7 +41,7 @@ function hunterMaterial(kind, map, extra, uniforms) {
     if (kind === 'hair') f = f.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); // cards are lit by the head's shape, not by their own side
     if (kind !== 'hair') f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { float nv = saturate(dot(normal, normalize(vViewPosition))); ${kind === 'cloth' ? 'reflectedLight.indirectDiffuse += diffuseColor.rgb * pow(1. - nv, 3.) * surf.z * .55 * (irradiance + .02);' : 'if (mi == 0) reflectedLight.indirectDiffuse *= vec3(1.12, .98, .94);'} }`);
-    f = f.replace('#include <opaque_fragment>', 'outgoingLight += vec3(1., .72, .38) * uFlash * .25;\n#include <opaque_fragment>');
+    f = f.replace('#include <opaque_fragment>', 'outgoingLight += vec3(1., .72, .38) * uFlash * .25;\nif (uLamp.w > 0.) { vec3 lw = inverseTransformDirection(normal, viewMatrix); outgoingLight += diffuseColor.rgb * vec3(1., .95, .84) * uLamp.w * (pow(max(dot(lw, uLamp.xyz), 0.), .8) + .10); }\n#include <opaque_fragment>');
     if (kind === 'skin') f = f.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
       '{ float nl = dot( geometryNormal, directLight.direction ); vec3 w = vec3(.42, .16, .09); vec3 soft = pow(saturate((nl + w) / (1. + w)), vec3(1.25)); reflectedLight.directDiffuse += soft * directLight.color * BRDF_Lambert( material.diffuseColor ); }'));
     s.fragmentShader = f;
@@ -80,7 +80,7 @@ export class Hunter {
     this.root = new THREE.Group(); this.root.name = 'hunter:' + h.name; this.body = new THREE.Group(); this.root.add(this.body); this.bones = JOINTS.map(n => { const b = new THREE.Bone(); b.name = n; return b; });
     for (let j = 0; j < NJ; j++) { this.bones[j].position.fromArray(this.rig.off, j * 3); if (PARENT[j] >= 0) this.bones[PARENT[j]].add(this.bones[j]); else this.body.add(this.bones[j]); }
     this.skeleton = new THREE.Skeleton(this.bones, this.bones.map((_, j) => new THREE.Matrix4().makeTranslation(-rest[j * 3], -rest[j * 3 + 1], -rest[j * 3 + 2])));
-    this.u = { uRage: { value: 0 }, uFlash: { value: 0 }, uHead: { value: new THREE.Vector3(rest[J.LeftEye * 3], rest[J.Head * 3 + 1], this.eyeY) } };
+    this.u = { uRage: { value: 0 }, uFlash: { value: 0 }, uLamp: { value: new THREE.Vector4(0, 1, 0, 0) }, uHead: { value: new THREE.Vector3(rest[J.LeftEye * 3], rest[J.Head * 3 + 1], this.eyeY) } };
     this.mat = { skin: hunterMaterial('skin', tex.skin, {}, this.u), cloth: hunterMaterial('cloth', tex.cloth, { normalMap: tex.normal, normalScale: new THREE.Vector2(0.9, 0.9) }, this.u), hair: hunterMaterial('hair', tex.hair, { alphaToCoverage: true }, this.u) };
     this.buildSkin(shared.parts.skin, h); this.buildCloth(shared.parts, h); this.buildHair(h); this.buildHat(shared.parts['hat:' + h.hat], h); this.face = {}; this.faceNow = {}; this.dirty = true; this.shapes = shared.shapes; this.cur = null; this.prev = null; this.fade = 1; this.blink = 1 + Math.random() * 3; this.autoBlink = true; this.play('idle');
   }
@@ -121,6 +121,9 @@ export class Hunter {
   }
   /** Put the hat back on (or take it off with wearHat(false); it then belongs to nobody: add this.hat to a scene and move it). */
   wearHat(on = true) { this.hatOn = on; if (on) { this.bones[J.Head].add(this.hat); this.hat.position.copy(this.hatHome); this.hat.rotation.set(0, 0, 0); this.hat.scale.setScalar(1); this.hat.visible = true; } else this.hat.removeFromParent(); this.hair.geometry.setDrawRange(0, on ? this.hairOn : this.hairOff); }
+
+  /** Something else on the head, about 1 wide with its rim at y = 0 (src/toys/wear.js). size: metres. Without obj: the hat it came with. */
+  wear(obj, { size = 0.21, low = 0, hair = false, tilt = -0.1 } = {}) { this.extra?.removeFromParent(); this.extra = obj || null; if (!obj) return this.wearHat(); this.wearHat(false); if (!hair) this.hair.geometry.setDrawRange(0, this.hairOn); obj.position.set(0, this.eyeY + 0.052 - this.rig.rest[J.Head * 3 + 1] - low * size, this.rig.rest[J.LeftEye * 3 + 2] - this.rig.rest[J.Head * 3 + 2] - 0.088); obj.rotation.set(tilt, 0, 0); obj.scale.setScalar(size); this.bones[J.Head].add(obj); }
 
   // ---- face
   /** Weight of a face shape ('jawOpen'), a pair ('browDown') or a whole expression ('rage'). */

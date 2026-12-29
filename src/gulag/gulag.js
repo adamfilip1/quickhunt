@@ -7,6 +7,7 @@ import { loadHunter, Hunter, LOOKS } from './hunter.js';
 import { createArena } from './arena.js';
 import { createRage } from './rage.js';
 import { createRevolver } from './revolver.js';
+import { hat } from '../toys/wear.js';
 import { DuelAnim } from './poses.js';
 import { Duel, dirOf } from './duel.js';
 import { Broadcast } from './broadcast.js';
@@ -25,7 +26,7 @@ export async function createGulag({ renderer, pipeline, audio = null, quality = 
   const getArena = () => arenaP ||= createArena({ renderer, loadAnimal, quality, compile: pipeline.compile ? compile : null }).then(a => { if (dead) { a.dispose(); return a; } arena = a; a.scene.add(P.mesh, M.group, shells.group); return a; }).catch(e => { arenaP = null; throw e; }), getRage = () => rageP ||= createRage({ renderer, audio, quality }).then(r => { rage = r; return r; }).catch(e => { rageP = null; throw e; });   // a failed download may work the next time
   const P = new Particles(420), M = new Marks(), shells = makeShells();
   const keep = new Map(); /** One Hunter per look and corner, reused between cut-scene and duel. */
-  const hunter = async (look, slot) => { const k = slot + ((look | 0) % LOOKS + LOOKS) % LOOKS; if (!keep.has(k)) { const h = new Hunter(await loadHunter(look)); if (keep.has(k)) { h.dispose(); return keep.get(k); } keep.set(k, h); } return keep.get(k); };
+  const hunter = async (look, slot) => { const k = slot + ((look | 0) % LOOKS + LOOKS) % LOOKS; if (!keep.has(k)) { const h = new Hunter(await loadHunter(look)); if (keep.has(k)) { h.dispose(); return keep.get(k); } keep.set(k, h); } const h = keep.get(k); h.wear(null); return h; };
   let D = null; // running duel: { duel, h:{a,b}, anim, gun, cast, me, ... }
 
   /**
@@ -50,8 +51,8 @@ export async function createGulag({ renderer, pipeline, audio = null, quality = 
   async function startDuel(opt) {
     stop(); const my = ++job; mode = 'duel'; const { me = null, a, b, foeBot = null, mods = {}, seed } = opt, hpOf = s => (mods[s] ? mods[s].duelHp : s === me ? mods.duelHp : 0) || 0; const wait = { q: [] }; D = { wait, me };
     const [ar, hA, hB] = await Promise.all([getArena(), hunter(a.look, 'a'), hunter(b.look, 'b')]); if (my !== job || dead) return; const h = { a: hA, b: hB }, gun = {}, anim = {};
-    for (const s of ['a', 'b']) { ar.scene.add(h[s].root); h[s].wearHat(true); h[s].rage = 0; h[s].body.position.set(0, 0, 0); h[s].body.rotation.set(0, 0, 0); h[s].body.scale.set(1, 1, 1); h[s].autoBlink = true; gun[s] = createRevolver(); h[s].root.add(gun[s].root); anim[s] = new DuelAnim(h[s]); anim[s].turned = 0; }
-    if (me) { h[me].hair.visible = false; h[me].hat.visible = false; } M.clear(); P.clear(); shells.clear(); ar.setRed(0); ar.react('watch', 0);
+    for (const s of ['a', 'b']) { ar.scene.add(h[s].root); h[s].wearHat(true); h[s].rage = 0; h[s].body.position.set(0, 0, 0); h[s].body.rotation.set(0, 0, 0); h[s].body.scale.set(1, 1, 1); h[s].autoBlink = true; { const q = hat((s === 'a' ? a : b).hat); if (q) h[s].wear(q.mesh, q.how); } gun[s] = createRevolver((s === 'a' ? a : b).skin); h[s].root.add(gun[s].root); anim[s] = new DuelAnim(h[s]); anim[s].turned = 0; }
+    if (me) { h[me].hair.visible = false; h[me].hat.visible = false; if (h[me].extra) h[me].extra.visible = false; } M.clear(); P.clear(); shells.clear(); ar.setRed(0); ar.react('watch', 0);
     const duel = new Duel({ me, foeBot, hp: { a: hpOf('a'), b: hpOf('b') }, rnd: seed === undefined ? Math.random : seeded(seed), on: { state: x => call(opt.onState, x), foeState: x => call(opt.onFoeState, x), event: e => call(opt.onEvent, e), fx: e => onFx(e), result: r => { play('bellEnd'); call(opt.onResult, r); } } });
     D = { duel, h, gun, anim, me, cast: new Broadcast(cam), endT: 0, shake: 0, count: 4, drip: 1, red: 0, tp: false }; D.cast.cut('crane', null, 3); for (const [f, x] of wait.q) f(x); try { audio?.ambience?.('gulag'); } catch { /* optional */ } play('doorSlam');
   }
@@ -116,7 +117,7 @@ export async function createGulag({ renderer, pipeline, audio = null, quality = 
     get hud() { return D?.duel ? D.duel.hud : null; }, get active() { return !!mode; }, get mode() { return mode; }, get loading() { return mode === 'rage' ? !rage?.active : mode === 'duel' ? !D?.duel : false; },
     /** A hunter for the podium. The group is empty until its files have arrived (await .ready); play and setFace may be called at once. Clips: idle celebrate cry slowclap clap dance laugh siu death walk run */
     createHunter(look) {
-      const root = new THREE.Group(); let h = null, gone = false, clip = 'idle'; const faces = []; const api = { root, look, ready: loadHunter(look).then(d => { if (gone) return; h = new Hunter(d); root.add(h.root); h.play(clip, { fade: 0, from: Math.random() * 2 }); faces.forEach(f => h.setFace(...f)); h.update(0); }), play(n, o) { clip = n; h?.play(n, o); }, update(dt) { h?.update(dt); }, setFace(n, w = 1) { faces.push([n, w]); h?.setFace(n, w); }, get hunter() { return h; }, get height() { return h ? h.eyeY + 0.2 : 1.8; }, headAt(v) { return h ? h.at('Head', v) : v; }, dispose() { gone = true; h?.dispose(); root.removeFromParent(); podium.delete(api); } }; podium.add(api); return api;
+      const root = new THREE.Group(); let h = null, gone = false, clip = 'idle'; const faces = []; const api = { root, look, ready: loadHunter(look).then(d => { if (gone) return; h = new Hunter(d); root.add(h.root); h.play(clip, { fade: 0, from: Math.random() * 2 }); faces.forEach(f => h.setFace(...f)); h.update(0); }), play(n, o) { clip = n; h?.play(n, o); }, update(dt) { h?.update(dt); }, setFace(n, w = 1) { faces.push([n, w]); h?.setFace(n, w); }, get hunter() { return h; }, get height() { return h ? h.eyeY + 0.2 : 1.8; }, headAt(v) { return h ? h.at('Head', v) : v; }, wear(o, how) { api.ready.then(() => { if (!gone) h?.wear(o, how); }); }, /** a theatre lamp on this one only: where the light comes from and how strong it is */ lamp(d, k) { if (h) h.u.uLamp.value.set(d.x, d.y, d.z, k); }, dispose() { gone = true; h?.dispose(); root.removeFromParent(); podium.delete(api); } }; podium.add(api); return api;
     },
     setQuality(q) { quality = q; },
     dispose() { stop(); dead = true; for (const p of [...podium]) p.dispose(); for (const h of keep.values()) h.dispose(); keep.clear(); arena?.dispose(); rage?.dispose(); P.dispose(); M.dispose(); shells.dispose(); },

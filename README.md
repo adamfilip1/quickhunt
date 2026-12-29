@@ -20,6 +20,24 @@ sonar, pes, espresso nebo klidná ruka. Po půl minutě vidí puškohledy teplo,
 Hlava, oko a srdce (hned za přední nohou) zabíjejí na jednu ránu. Noha zvíře na chvíli zpomalí, ocas a uši mu neudělají nic. Hroch je
 neprůstřelný až na oči, uši, břicho a zadek, želvě kulky odráží krunýř. Nad zvířetem, které sedm vteřin sedí na místě, začnou kroužit vrány.
 
+**Mikrofon** musí mít zapnutý každý, kdo může být zvíře: v lobby stačí jednou něco říct. Kdo žádný nemá, dá **I have none** a jeho zvíře se pak
+ozývá samo, a dost často. Pravidlo jde v lobby vypnout.
+
+Když se dva střelci pohádají o zásah a jdou do gulagu, ostatní si klávesami `1` a `2` **vsadí** body na jednoho z nich. Kdo se trefí, dostane
+dvojnásobek. Sází se jen body toho zápasu.
+
+Na konci se nejdřív rozdají tituly (každý za 60 bodů, takže se pořadí ještě může otočit), pak se odkrývají místa odspodu a nakonec se
+rozhodne mezi posledními dvěma. Vítěz dostane **korunu** a nosí ji i v dalším zápase, jeho zvíře taky. Kdo ho s ní složí, má 100 bodů navíc.
+
+### Zbrojnice
+
+Za každý zápas jsou žaludy: jeden za deset bodů, víc za dobré místo a za tituly (sám proti botům polovina). Kupují se za ně klobouky, vzhledy
+pušky a revolveru, věci, které v záběru za kulkou letí místo kulky, a součástky pušky. Součástky mění, jak puška střílí, a každá za to něco
+bere; na pušku se vejdou dvě a lobby je umí vypnout. Co má kdo koupené, je uložené v jeho prohlížeči.
+
+Seznam věcí a ceny: `src/shop/items.js`. Klobouky a střely jsou modely v `src/toys/`, vzhledy pušek shader v `src/shop/skins.js`, obrázky
+věcí jsou v `assets/shop/`.
+
 ## Jak to funguje
 
 Stránka je složka obyčejných souborů na GitHub Pages, nic se nesestavuje. Hráči se spojují přímo mezi sebou (WebRTC), najdou se
@@ -46,7 +64,7 @@ zapnuté *Allow adding visitor counts on your website*). Po každé úpravě sí
 ## Kde co je
 
 `src/core/config.js` čísla a pravidla, `src/animals/species.js` zvířata, jejich schopnosti a hit zóny, `src/core/augments.js` augmenty,
-`src/core/kits.js` schopnosti střelců na mezerník,
+`src/core/kits.js` schopnosti střelců na mezerník, `src/core/bets.js` sázky, `src/core/show.js` závěrečné vyhlášení, `src/shop/` zbrojnice,
 `src/world/` les, `src/sniper/` puška a kamera za kulkou, `src/gulag/` hádka a duel, `src/net/` spojení hráčů.
 
 Autoři použitých modelů, textur a zvuků jsou v [`CREDITS.md`](CREDITS.md).

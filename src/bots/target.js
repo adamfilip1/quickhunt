@@ -13,8 +13,8 @@ function segSeg(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) {
 }
 
 /** @returns target for ShotSim built from a species and a live state object */
-export function simpleTarget(id, kind, sp, state) {
-  const caps = [{ part: 'body' }, { part: 'neck' }, { part: 'head' }, { part: 'leg' }], bounds = { x: 0, y: 0, z: 0, r: 1 }, S0 = SIL[sp.id] || [Math.min(sp.w * 0.5, sp.h * 0.3), sp.w * 0.25, Math.min(sp.h * 0.1, sp.w * 0.3), sp.w * 0.28, 0], S = sp.skin === 'hide' ? [S0[0], sp.h * 0.16, sp.h * 0.18, sp.h * 0.05] : S0 /* everything on a hippo counts as hide, so the measured body is all of it */, spots = simpleSpots(sp, S[4]);
+export function simpleTarget(id, kind, sp, state, big = 1) {
+  const caps = [{ part: 'body' }, { part: 'neck' }, { part: 'head' }, { part: 'leg' }], bounds = { x: 0, y: 0, z: 0, r: 1 }, S0 = SIL[sp.id] || [Math.min(sp.w * 0.5, sp.h * 0.3), sp.w * 0.25, Math.min(sp.h * 0.1, sp.w * 0.3), sp.w * 0.28, 0], S = sp.skin === 'hide' ? [S0[0], sp.h * 0.16, sp.h * 0.18 * big, sp.h * 0.05] : big === 1 ? S0 : [S0[0], S0[1], S0[2] * big, S0[3], S0[4]] /* everything on a hippo counts as hide, so the measured body is all of it; big: big head mode */, spots = simpleSpots(sp, S[4]);
   const T = {
     id, kind, bounds, state, spots,
     pose() {

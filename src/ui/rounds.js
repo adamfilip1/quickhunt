@@ -112,27 +112,44 @@ export function benched(ctx) {
 
 const roleIcon = r => r.role === 'animal' ? 'paw' : r.role === 'gulag' ? 'gulag' : r.isBot ? 'bot' : 'crosshair';
 
-/** 'result' { title, sub?, species?, survived?, seconds?, rows[], next? } */
+/** 'result' { title, sub?, species?, survived?, seconds?, rows[{ name, me, delta, total, note, role, isBot, place, move, king }], race?, next? } */
 export function result(ctx) {
-  const t = h('h2'), sub = h('p.fg-result__sub'), table = h('div.fg-table', { role: 'table' }), clock = secondsClock(ctx), nx = h('p'), next = h('div.fg-next', null, clock.el, nx); let counters = [], made = '', t0 = 0;
-  const el = h('section.fg-s.fg-result', null, h('div', null, t, sub), table, next), stop = tick(now => { clock.paint(); t0 = t0 || now; if (now - t0 > 700) for (const c of counters) { if (!c.go) { c.go = true; c.n.set(c.to, 800); if (c.pay) ctx.sfx('point'); } c.n.step(now); } });
+  const t = h('h2'), sub = h('p.fg-result__sub'), table = h('div.fg-table', { role: 'table' }), race = h('p.fg-result__race'), clock = secondsClock(ctx), nx = h('p'), next = h('div.fg-next', null, clock.el, nx); let counters = [], made = '', t0 = 0;
+  const el = h('section.fg-s.fg-result', null, h('div', null, t, sub), table, race, next), stop = tick(now => { clock.paint(); t0 = t0 || now; if (now - t0 > 700) for (const c of counters) { if (!c.go) { c.go = true; c.n.set(c.to, 800); if (c.pay) ctx.sfx('point'); } c.n.step(now); } });
   return { el, destroy: stop, update(d) {
-    text(t, d.title || ''); show(sub, !!d.sub); text(sub, d.sub || ''); clock.set(d.seconds);
+    text(t, d.title || ''); show(sub, !!d.sub); text(sub, d.sub || ''); show(race, !!d.race); text(race, d.race || ''); clock.set(d.seconds);
     const n = d.next; show(nx, !!n); text(nx, !n ? '' : n.last ? 'That was the last round' : n.many > 1 ? `Next animals: ${n.name}` : n.me ? 'Next animal: you' : `Next animal: ${n.name ?? n}`); show(next, !!n || d.seconds !== undefined);
     const rows = d.rows || [], sig = rows.map(r => r.id ?? r.name).join(); if (sig === made) return; made = sig; counters = [];
     table.replaceChildren(...rows.map((r, i) => { const total = h('span.is-total'), n2 = new Counter(total); n2.set(r.total - r.delta); counters.push({ n: n2, to: r.total, pay: r.delta > 0 && r.me, go: false });
-      return h(`div.fg-line${r.me ? '.is-me' : ''}`, { role: 'row', '--i': i }, h('span', null, icon(roleIcon(r))), h('b', null, r.name), h('em', null, r.note || ''), h(`span.is-delta${r.delta ? '' : '.is-zero'}`, null, r.delta ? signed(r.delta) : '0'), total); }));
+      return h(`div.fg-line${r.me ? '.is-me' : ''}`, { role: 'row', '--i': i }, h('i', null, r.place ?? '', r.move ? h(`small${r.move > 0 ? '.is-up' : ''}`, { title: r.move > 0 ? `Up ${r.move}` : `Down ${-r.move}` }, (r.move > 0 ? '\u25b2' : '\u25bc') + Math.abs(r.move)) : null), h('span', null, icon(r.king ? 'crown' : roleIcon(r))), h('b', null, r.name), h('em', null, r.note || ''), h(`span.is-delta${r.delta ? '' : '.is-zero'}`, null, r.delta ? signed(r.delta) : '0'), total); }));
   } };
 }
 
-/** 'podium' { rows[], awards[], canRematch, seconds? } */
+const PLACE = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth', 'Eleventh', 'Twelfth'];
+const LASTS = ['Somebody had to be.', 'It was the sun. It is always the sun.', 'Great spirit, though. Terrible aim.', 'The animals send their thanks.', 'Next time with both eyes open.'], MIDDLE = ['Nobody will remember this one.', 'Solid. Like a chair.', 'Better than below.', 'Close to something, probably.'];
+/** 'podium' { at: performance.now() of second 0, T: showtime(), rows[{ name, me, total, king }] best first, awards[{ title, name, why, pts, me }], crown: { name, me, times, tie, lead } | null, canRematch }
+ *  It tells everything one after the other: titles, places from the last one up, two names, one name. */
 export function podium(ctx) {
-  const t = h('h2'), table = h('div'), aw = h('div.fg-awards'), again = button('Hunt again', () => ctx.emit('rematch', {}), { main: true, sfx: 'ready' }), wait = h('p.fg-quiet', null, 'The host decides whether there is a rematch.'), clock = secondsClock(ctx, 'fg-clock', 0), stop = tick(() => { clock.paint(); }); let made = '';
-  const el = h('section.fg-s.fg-podium', null, h('div', null, t, table), aw, h('div.fg-podium__do', null, again, button('Back to the lobby', () => ctx.emit('lobby', {})), button('Leave', () => ctx.emit('leave', { from: 'podium' }), { sfx: 'back', plain: true }), wait));
-  return { el, destroy: stop, update(d) {
-    const rows = d.rows || [], top = rows[0]; text(t, !top ? '' : rows[1] && rows[1].total === top.total ? 'It is a draw' : top.me ? 'You win' : `${top.name} wins`); show(again, d.canRematch); show(wait, d.canRematch === false);
-    const sig = JSON.stringify([rows, d.awards]); if (sig === made) return; made = sig;
-    table.replaceChildren(...rows.map((r, i) => h(`div.fg-line${r.me ? '.is-me' : ''}`, { '--i': i }, h('i', null, i + 1), h('b', null, r.name), h('span.is-total', null, num(r.total)))));
-    aw.replaceChildren(...(d.awards || []).map((a, i) => h('div.fg-award', { '--i': i }, h('b', null, a.title), h('strong', null, a.name), h('span', null, a.why))));
+  const kick = h('p.fg-show__k'), t = h('h2'), sub = h('p.fg-show__s'), head = h('div.fg-show__head', { role: 'status' }, kick, t, sub), table = h('ol.fg-places'), aw = h('div.fg-awards'), again = button('Hunt again', () => ctx.emit('rematch', {}), { main: true, sfx: 'ready' }), wait = h('p.fg-quiet', null, 'The host decides whether there is a rematch.'), skip = h('p.fg-hint.fg-show__skip');
+  keyText(skip, '[Space] Get to the point'); const paid = h('b'), whatFor = h('span'), earn = h('p.fg-earn', { hidden: true }, icon('acorn'), paid, whatFor), does = h('div.fg-podium__do', null, again, button('Back to the lobby', () => ctx.emit('lobby', {})), button('Leave', () => ctx.emit('leave', { from: 'podium' }), { sfx: 'back', plain: true }), wait), el = h('section.fg-s.fg-podium', null, h('div.fg-show', null, head, table, earn), aw, does, skip);
+  let d = null, now = '', made = '', lines = [], tags = [], said = -1;
+  const say = (k, a, b, big) => { const key = k + a + b; if (key === now) return; now = key; text(kick, k); show(kick, !!k); text(t, a); text(sub, b); show(sub, !!b); flag(head, 'is-long', a.length > 13); head.classList.remove('is-in'); void head.offsetWidth; head.classList.add('is-in'); flag(el, 'is-won', !!big); };
+  const open = (i, quick) => { const L = lines[i]; if (L.open) return; L.open = true; L.el.classList.add('is-open'); text(L.name, d.rows[i].name); show(L.crown, d.rows[i].king && !!d.crown); if (quick) L.n.set(d.rows[i].total); else { L.n.set(0); L.n.set(d.rows[i].total, 700); } show(L.total, true); };
+  const paint = ms => {
+    if (!d) return; const { T, rows, awards, crown } = d, s = (ms - d.at) / 1000, won = s >= T.winner; for (const L of lines) L.n.step(ms); let k = -1; awards.forEach((a, i) => { if (s >= T.awards[i]) k = i; if (s >= T.awards[i] + 0.85) show(tags[i], true); });
+    for (let i = rows.length - 1; i >= 2; i--) if (s >= T.places[i]) open(i, s > T.places[i] + 1.5); if (won) for (let i = Math.min(1, rows.length - 1); i >= 0; i--) open(i, s > T.winner + 1.5);
+    show(does, won); show(skip, !won); show(earn, won && !!d.earn && s > T.winner + 1.2); flag(el, 'is-duel', !won && s >= T.duel && rows.length > 1); if (won !== (said === 1)) said = won ? 1 : 0;
+    if (won) { const w = rows.find(r => r.king) || rows[0], n = crown?.times || 1; say(!crown ? 'The hunt is over' : crown.tie ? 'It is a draw, and there is one crown' : 'King of the forest', !crown ? 'Nobody wins' : w.me ? 'You win' : w.name, !crown ? 'Nobody has a single point. The forest thanks you.' : n > 1 ? `${n} times in a row. Somebody has to stop ${w.me ? 'you' : 'this'}.` : crown.tie ? 'It goes to whoever looks better in it.' : crown.lead < 40 ? `By ${num(crown.lead)} points. ${w.me ? 'Nobody has to know.' : 'That will be discussed.'}` : `${num(crown.lead)} points ahead of everybody else.`, true); return; }
+    if (s >= T.duel && rows.length > 1) { const [a, b] = [rows[0], rows[1]].sort((x, y) => x.name < y.name ? -1 : 1); say('One of them gets the crown', `${a.me ? 'You' : a.name} or ${b.me ? 'you' : b.name}`, a.me || b.me ? 'Breathe.' : 'The other one gets to watch.'); return; }
+    for (let i = 2; i < rows.length; i++) if (s >= T.places[i]) { const r = rows[i], last = i === rows.length - 1 && rows.length > 3; say(`${PLACE[i] || i + 1 + 'th'} place`, r.me ? 'You' : r.name, last ? LASTS[(r.total + rows.length) % LASTS.length] : i === 2 ? 'Bronze. Technically a medal.' : MIDDLE[(r.total + i) % MIDDLE.length]); return; }
+    if (k >= 0) { const a = awards[k]; say(a.title, a.me ? 'You' : a.name, `${a.me ? a.why.replace(/^was\b/, 'were') : a.why}: ${signed(a.pts)}`); return; }
+    say('', 'The hunt is over', awards.length ? 'Time to count the points. There are titles to give away, and they pay.' : 'Time to count the points.');
+  };
+  const stop = tick(paint);
+  return { el, destroy: stop, update(n) {
+    d = n; { const w = n.earn; if (w) { text(paid, `+${num(w.total)}`); text(whatFor, `acorns for the armory: ${[`${w.points} for points`, w.prize && `${w.prize} for your place`, w.titles && `${w.titles} for titles`, `${w.played} for staying`].filter(Boolean).join(', ')}${w.half ? '. Half, because bots do not count' : ''}`); } } show(again, n.canRematch); show(wait, n.canRematch === false); const sig = JSON.stringify([n.rows, n.awards]); if (sig !== made) { made = sig; now = '';
+      lines = n.rows.map((r, i) => { const name = h('b'), total = h('span.is-total', { hidden: true }), crown = h('span.fg-place__c', { hidden: true }, icon('crown')), L = { name, total, crown, n: new Counter(total), open: false }; L.el = h(`li.fg-place${r.me ? '.is-me' : ''}`, null, h('i', null, i + 1), name, crown, total); return L; }); table.replaceChildren(...lines.map(L => L.el));
+      tags = n.awards.map(a => { const e = h('div.fg-award', { hidden: true }, h('b', null, a.title), h('strong', null, a.me ? 'You' : a.name), h('em', null, signed(a.pts))); return e; }); aw.replaceChildren(...tags); }
+    paint(performance.now());
   } };
 }
