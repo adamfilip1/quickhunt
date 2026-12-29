@@ -9,6 +9,7 @@ import { beesFor } from './pranks.js';
 import { SPECIES, PART, SKIN } from '../animals/species.js';
 import { packShot, unpackShot, simFor } from '../sniper/ballistics.js';
 import { createSniperView } from '../sniper/view.js';
+import { shotOf } from './outfit.js';
 
 /** How often this browser has used the scope and the trigger: the hints go away once somebody knows them. */
 const taught = { get(k) { try { return +localStorage.getItem('fg-taught-' + k) || 0; } catch { return this[k] || 0; } }, add(k) { const n = this.get(k) + 1; this[k] = n; try { localStorage.setItem('fg-taught-' + k, n); } catch { /* private window */ } } };
@@ -47,7 +48,7 @@ export class SniperPlay {
     if (hunt && control && awake) { if (I.clicked || (I.left && this.mods.auto)) this.fire(); actives(me[P.AUG]).forEach((id, i) => { if (I.pressed('Key' + GEAR_KEYS[i])) this.use(id); }); if (I.pressed('Space')) this.trick(); if (I.pressed('KeyR')) this.moveOn(); } s.publishAim(view.state.yaw, view.state.pitch, view.state.scoped, now); this.perks(dt, time, hunt);
   }
   fire() {
-    const { session: s, cam, stage, audio, ui } = this.G, shot = this.view.fire(); if (!shot) return; shot.id = (s.m.r + 1) * 1000 + this.shotNo++; const packed = packShot(shot), flat = unpackShot(packed); flat.muzzle = shot.muzzle; flat.skin = s.me?.[P.WEAR]?.[2] || null; flat.cosmic = s.me?.[P.WEAR]?.[1] === 'universe'; const sim = simFor(flat, this.G.map), f = { shot: flat, sim, t0: performance.now(), clock: s.now() }; this.firedAt = f.t0; this.flights.push(f); taught.add('shot'); s.send('shot', ...packed, Math.round(s.now()));
+    const { session: s, cam, stage, audio, ui } = this.G, shot = this.view.fire(); if (!shot) return; shot.id = (s.m.r + 1) * 1000 + this.shotNo++; const packed = packShot(shot), flat = unpackShot(packed); flat.muzzle = shot.muzzle; flat.skin = shotOf(s.m, s.id); flat.cosmic = s.me?.[P.WEAR]?.[1] === 'universe'; const sim = simFor(flat, this.G.map), f = { shot: flat, sim, t0: performance.now(), clock: s.now() }; this.firedAt = f.t0; this.flights.push(f); taught.add('shot'); s.send('shot', ...packed, Math.round(s.now()));
     if (!this.mods.auto) cam.play({ shot: flat, sim, animal: stage.prey, poseAt: t => stage.poseAt(f.t0 + t * 1000, performance.now() / 1000), who: id => { const q = stage.slotOf(id); return q?.model && { animal: q.model, poseAt: t => stage.poseAt(f.t0 + t * 1000, performance.now() / 1000, q.owner) }; }, onDone: () => { ui.caption(null); if (this.active) this.view.setVisible(true); } }), ui.caption({ title: '', tone: 'hit' });
   }
   /** The bullet has arrived somewhere. */

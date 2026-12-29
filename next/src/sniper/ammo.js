@@ -6,7 +6,7 @@ import '../toys/wear.js';
 import { MELON } from './ballistics.js';
 
 const SET = {
-  melon: { toy: 'melon', span: 1.1, real: MELON * 2.45, bursts: true },
+  melon: { toy: 'melon', span: 1.1, real: MELON * 2.45, bursts: true }, egg: { toy: 'henegg', span: 0.0555, tumble: 0.5, bursts: 'egg', hit: 'squish' }, // the hen's own (arms.js)
   duck: { toy: 'duck', span: 1.0, upright: true, out: 'quack', hit: 'squeaky' }, banana: { toy: 'banana', span: 0.95, tumble: 1, hit: 'squish' }, fish: { toy: 'fish', span: 1.0, wiggle: true, hit: 'squish' }, baguette: { toy: 'baguette', span: 1.0, hit: 'crunch' }, carrot: { toy: 'carrot', span: 1.05, hit: 'crunch' },
   hotdog: { toy: 'hotdog', span: 1.0, upright: true, hit: 'squish' }, gnome: { toy: 'gnome', span: 1.0, hit: 'bonk' }, plane: { toy: 'plane', span: 0.97, upright: true, hit: 'boing' }, paper: { toy: 'paper', span: 1.0, tumble: 0.8, hit: 'boing' }, plunger: { toy: 'dart', span: 1.0, hit: 'bonk' },
 };

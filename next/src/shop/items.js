@@ -13,7 +13,7 @@ const gun = (id, name, tier, price, plus, minus, mods, say, more) => ({ id, kind
 export const ITEMS = [
   gun('grandpa', 'Grandpa\'s Rifle', 1, 0, 'Everything about it is all right', 'Nothing about it is special', {}, 'Older than you. Shoots straighter.'),
   gun('double', 'Double Trouble', 2, 700, 'Two shots, one right after the other', 'Then it takes twice as long to load, and bullets fly 10% slower', { twin: 1, speed: 0.9 }, 'Two barrels, one brain cell.'),
-  gun('cluck', 'Cluck-47', 3, 0, 'A hen keeps her head still whatever you do. The scope sways 65% less', 'She panics after every shot: 35% longer until the next one', { sway: 0.35, bolt: 1.35 }, 'Free range. About two hundred metres.', { cash: true }),
+  gun('cluck', 'Cluck-47', 3, 0, 'A hen keeps her head still whatever you do. The scope sways 65% less', 'She panics after every shot: 35% longer until the next one', { sway: 0.35, bolt: 1.35 }, 'Free range, about two hundred metres. Shoots eggs.', { cash: true }),
 
   hat('party', 'Party hat', 1, 90, 'Every day is somebody\'s birthday.'),
   hat('egg', 'Sunny side up', 1, 120, 'The hen has questions.'),

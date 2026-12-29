@@ -27,7 +27,7 @@ import { PreyPlay } from './core/preyplay.js';
 import { GulagPlay } from './core/gulagplay.js';
 import { Bets } from './core/bets.js';
 import { Show } from './core/show.js';
-import { kingOf, hatOf, outfit, gunOf } from './core/outfit.js';
+import { kingOf, hatOf, outfit, gunOf, shotOf } from './core/outfit.js';
 import { cleanWear } from './shop/items.js';
 import { skinTime } from './shop/skins.js';
 import { Wildlife } from './bots/wildlife.js';
@@ -149,7 +149,7 @@ function result() {
 
 /** The last bullet again, slowly, for everybody. */
 function finalCam(K) {
-  const S = G.stage, rec = S.shots.get(K[0] + ':' + K[1]), slot = S.slot(K[4]), model = slot?.model, hist = slot?.hist || [], done = () => { G.finalCam = false; ui.caption(null); if (G.session?.m?.ph === PHASE.RESULT) result(); }; if (slot) S.focusId = K[4]; if (!rec || !model || !hist.length || G.gulag.active) return done(); rec.shot.skin = outfit(G.session.m, rec.shot.by)?.[2] || null; rec.shot.hat = hatOf(G.session.m, rec.shot.by); rec.shot.cosmic = outfit(G.session.m, rec.shot.by)?.[1] === 'universe'; let sim = simFor(rec.shot, G.map); const t0 = rec.at, pose = t => S.poseAt(t0 + t * 1000, G.time, K[4]); if (hist[0].now > t0 + 50) return done();
+  const S = G.stage, rec = S.shots.get(K[0] + ':' + K[1]), slot = S.slot(K[4]), model = slot?.model, hist = slot?.hist || [], done = () => { G.finalCam = false; ui.caption(null); if (G.session?.m?.ph === PHASE.RESULT) result(); }; if (slot) S.focusId = K[4]; if (!rec || !model || !hist.length || G.gulag.active) return done(); rec.shot.skin = shotOf(G.session.m, rec.shot.by); rec.shot.hat = hatOf(G.session.m, rec.shot.by); rec.shot.cosmic = outfit(G.session.m, rec.shot.by)?.[1] === 'universe'; let sim = simFor(rec.shot, G.map); const t0 = rec.at, pose = t => S.poseAt(t0 + t * 1000, G.time, K[4]); if (hist[0].now > t0 + 50) return done();
   for (let t = 0; t < 4 && !sim.done; t += 1 / 90) { const st = pose(t); if (!st) break; sim.advance(t, [S.target('prey:' + K[4], 'prey', model, st)]); } sim = sim.best || sim; /* of a handful of bullets show the one that did it */ if (!sim.result) return done(); const r = sim.result; if (!r.hit && r.miss) { const q = r.miss; r.hit = { targetId: 'prey:' + K[4], kind: 'prey', part: q.part, x: q.qx, y: q.qy, z: q.qz, nx: -rec.shot.d.x, ny: -rec.shot.d.y, nz: -rec.shot.d.z, t: q.t }; r.stop = null; r.miss = null; while (sim.path.length > 2 && sim.path.at(-1)[0] > q.t) sim.path.pop(); sim.path.push([q.t, q.qx, q.qy, q.qz]); sim.t = q.t; } if (!r.hit) return done(); if (PART[K[2]]?.kill || r.hit.part !== K[2]) r.hit = { ...r.hit, part: K[2] }; /* the animal knew best where it was hit */
   if (G.cam.active) G.cam.skip(); G.finalCam = true; G.sniper.view?.setVisible(false); ui.hud(null); G.cam.play({ shot: rec.shot, sim, animal: model, poseAt: pose, final: true, preroll: 0, onDone: done }); }
 /** What players did, in order, exactly once. */
