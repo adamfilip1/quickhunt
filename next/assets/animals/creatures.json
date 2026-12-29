@@ -1,0 +1,132 @@
+{
+ "monkey": {
+  "asset": "monkey",
+  "scale": 1,
+  "coat": "fur",
+  "look": {
+   "strand": 0.0021,
+   "clump": 2.0
+  }
+ },
+ "squirrel": {
+  "asset": "squirrel",
+  "scale": 1,
+  "coat": "fur",
+  "look": {
+   "strand": 0.0015,
+   "clump": 1.8
+  }
+ },
+ "capybara": {
+  "asset": "capybara",
+  "scale": 1,
+  "coat": "fur",
+  "look": {
+   "strand": 0.0033,
+   "clump": 2.6,
+   "spec": 0.02
+  }
+ },
+ "skunk": {
+  "asset": "skunk",
+  "scale": 1,
+  "coat": "fur",
+  "look": {
+   "strand": 0.0021,
+   "clump": 2.2,
+   "spec": 0.03
+  }
+ },
+ "hedgehog": {
+  "asset": "hedgehog",
+  "scale": 1,
+  "coat": "fur",
+  "look": {
+   "strand": 0.0048,
+   "clump": 1.0,
+   "lean": 0.38,
+   "tip": 1.35,
+   "under": 0.34,
+   "spec": 0.05,
+   "vary": 0.45,
+   "trans": 0.2
+  }
+ },
+ "turtle": {
+  "asset": "turtle",
+  "scale": 1,
+  "coat": "skin",
+  "look": {
+   "rough": 0.62,
+   "crack": 0.25,
+   "plate": 0.012,
+   "wet": 0.12
+  }
+ },
+ "gorilla": {
+  "asset": "gorilla",
+  "scale": 1,
+  "coat": "fur",
+  "look": {
+   "strand": 0.0034,
+   "clump": 2.6,
+   "spec": 0.04
+  }
+ },
+ "kangaroo": {
+  "asset": "kangaroo",
+  "scale": 1,
+  "coat": "fur",
+  "look": {
+   "strand": 0.0022,
+   "lean": 0.72,
+   "clump": 1.6
+  }
+ },
+ "frog": {
+  "asset": "frog",
+  "scale": 1,
+  "coat": "wetskin",
+  "look": {
+   "rough": 0.34,
+   "crack": 0.1,
+   "plate": 0.006,
+   "wet": 0.85
+  }
+ },
+ "penguin": {
+  "asset": "penguin",
+  "scale": 1,
+  "coat": "sleek",
+  "look": {
+   "strand": 0.0032,
+   "lean": 0.86,
+   "layers": 0.5,
+   "rough": 0.6,
+   "spec": 0.035
+  }
+ },
+ "ostrich": {
+  "asset": "ostrich",
+  "scale": 1,
+  "coat": "fur",
+  "look": {
+   "strand": 0.0068,
+   "clump": 5.0,
+   "lean": 0.6,
+   "under": 0.5,
+   "spec": 0.02
+  }
+ },
+ "snake": {
+  "asset": "snake",
+  "scale": 1,
+  "coat": "wetskin",
+  "look": {
+   "rough": 0.4,
+   "crack": 0.0,
+   "plate": 0.01,
+   "wet": 0.4
+  }
+ }
+}

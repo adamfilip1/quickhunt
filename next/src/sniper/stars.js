@@ -1,0 +1,17 @@
+// Stars that a bullet from The Universe leaves behind, and the small supernova at the end. They hang where they were left, drift apart and go out one by one.
+import * as THREE from 'three';
+
+export class Stars {
+  constructor(n = 320) {
+    this.n = n; this.i = 0; this.t = 0; const g = this.g = new THREE.BufferGeometry(), a = (k, s) => { const q = new THREE.BufferAttribute(new Float32Array(n * s), s); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); return q; }; this.p = a('position', 3); this.v = a('aV', 3); this.s = a('aS', 4); for (let i = 0; i < n; i++) this.s.setXYZW(i, -99, 1, 0, 0);
+    this.mesh = new THREE.Points(g, new THREE.ShaderMaterial({ name: 'stars', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uH: { value: 1080 } },
+      vertexShader: 'attribute vec3 aV; attribute vec4 aS; uniform float uT, uH; varying vec4 vC; void main(){ float a = uT - aS.x, k = a / aS.y; if (k < 0. || k > 1.) { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 0.; return; } vec3 p = position + aV * (1. - exp(-a * 1.6)) / 1.6; vec4 m = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * m; float w = .7 + .3 * sin(a * 19. + aS.w * 40.); gl_PointSize = min(220., aS.z * 9. * uH * projectionMatrix[1][1] * .5 / max(.02, -m.z)); float h = aS.w * 4.; vec3 c = h < 1. ? mix(vec3(.25, .85, 1.), vec3(.6, .4, 1.), h) : h < 2. ? mix(vec3(.6, .4, 1.), vec3(1., .35, .7), h - 1.) : h < 3. ? mix(vec3(1., .35, .7), vec3(1., .82, .4), h - 2.) : vec3(1.); vC = vec4(c, w * smoothstep(0., .06, k) * (1. - k) * (1. - k)); }',
+      fragmentShader: 'varying vec4 vC; void main(){ vec2 q = (gl_PointCoord - .5) * 2.; float d = dot(q, q), c = exp(-d * 90.) * 9. + exp(-d * 9.) * .5 + (exp(-abs(q.x) * 34.) * exp(-abs(q.y) * 5.) + exp(-abs(q.y) * 34.) * exp(-abs(q.x) * 5.)) * 1.5; c *= smoothstep(1., .5, d); gl_FragColor = vec4(mix(vC.rgb, vec3(1.), exp(-d * 60.)) * c * vC.a, 1.); }' }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 19; this.mesh.visible = false; this.mesh.userData.noShadow = true;
+  }
+  /** One star at x, y, z. size: metres across its bright middle; spread: metres per second in any direction. */
+  emit(x, y, z, size, spread, life = 1.4) { const i = this.i = (this.i + 1) % this.n, r = () => Math.random() * 2 - 1; this.p.setXYZ(i, x, y, z); this.v.setXYZ(i, r() * spread, r() * spread, r() * spread); this.s.setXYZW(i, this.t, life * (0.5 + Math.random()), size * (0.5 + Math.random()), Math.random()); this.p.needsUpdate = this.v.needsUpdate = this.s.needsUpdate = true; this.till = this.t + life * 1.6; this.mesh.visible = true; }
+  update(dt, h) { this.t += dt; const u = this.mesh.material.uniforms; u.uT.value = this.t; if (h) u.uH.value = h; if (this.mesh.visible && this.t > this.till) this.mesh.visible = false; }
+  clear() { for (let i = 0; i < this.n; i++) this.s.setX(i, -99); this.s.needsUpdate = true; this.mesh.visible = false; }
+  dispose() { this.g.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+}
