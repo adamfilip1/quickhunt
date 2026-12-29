@@ -9,8 +9,8 @@ export class Stars {
       fragmentShader: 'varying vec4 vC; void main(){ vec2 q = (gl_PointCoord - .5) * 2.; float d = dot(q, q), c = exp(-d * 90.) * 9. + exp(-d * 9.) * .5 + (exp(-abs(q.x) * 34.) * exp(-abs(q.y) * 5.) + exp(-abs(q.y) * 34.) * exp(-abs(q.x) * 5.)) * 1.5; c *= smoothstep(1., .5, d); gl_FragColor = vec4(mix(vC.rgb, vec3(1.), exp(-d * 60.)) * c * vC.a, 1.); }' }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 19; this.mesh.visible = false; this.mesh.userData.noShadow = true;
   }
-  /** One star at x, y, z. size: metres across its bright middle; spread: metres per second in any direction. */
-  emit(x, y, z, size, spread, life = 1.4) { const i = this.i = (this.i + 1) % this.n, r = () => Math.random() * 2 - 1; this.p.setXYZ(i, x, y, z); this.v.setXYZ(i, r() * spread, r() * spread, r() * spread); this.s.setXYZW(i, this.t, life * (0.5 + Math.random()), size * (0.5 + Math.random()), Math.random()); this.p.needsUpdate = this.v.needsUpdate = this.s.needsUpdate = true; this.till = this.t + life * 1.6; this.mesh.visible = true; }
+  /** One star at x, y, z (in the frame of the mesh). size: metres across its bright middle; spread: metres per second in any direction, on top of vx, vy, vz. */
+  emit(x, y, z, size, spread, life = 1.4, vx = 0, vy = 0, vz = 0) { const i = this.i = (this.i + 1) % this.n, r = () => Math.random() * 2 - 1; this.p.setXYZ(i, x, y, z); this.v.setXYZ(i, vx + r() * spread, vy + r() * spread, vz + r() * spread); this.s.setXYZW(i, this.t, life * (0.5 + Math.random()), size * (0.5 + Math.random()), Math.random()); this.p.needsUpdate = this.v.needsUpdate = this.s.needsUpdate = true; this.till = this.t + life * 1.6; this.mesh.visible = true; }
   update(dt, h) { this.t += dt; const u = this.mesh.material.uniforms; u.uT.value = this.t; if (h) u.uH.value = h; if (this.mesh.visible && this.t > this.till) this.mesh.visible = false; }
   clear() { for (let i = 0; i < this.n; i++) this.s.setX(i, -99); this.s.needsUpdate = true; this.mesh.visible = false; }
   dispose() { this.g.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
