@@ -49,7 +49,8 @@ export class SniperPlay {
   }
   fire() {
     const { session: s, cam, stage, audio, ui } = this.G, shot = this.view.fire(); if (!shot) return; shot.id = (s.m.r + 1) * 1000 + this.shotNo++; const packed = packShot(shot), flat = unpackShot(packed); flat.muzzle = shot.muzzle; flat.skin = shotOf(s.m, s.id); flat.cosmic = s.me?.[P.WEAR]?.[1] === 'universe'; const sim = simFor(flat, this.G.map), f = { shot: flat, sim, t0: performance.now(), clock: s.now() }; this.firedAt = f.t0; this.flights.push(f); taught.add('shot'); s.send('shot', ...packed, Math.round(s.now()));
-    if (!this.mods.auto) cam.play({ shot: flat, sim, animal: stage.prey, poseAt: t => stage.poseAt(f.t0 + t * 1000, performance.now() / 1000), who: id => { const q = stage.slotOf(id); return q?.model && { animal: q.model, poseAt: t => stage.poseAt(f.t0 + t * 1000, performance.now() / 1000, q.owner) }; }, onDone: () => { ui.caption(null); if (this.active) this.view.setVisible(true); } }), ui.caption({ title: '', tone: 'hit' });
+    const last = this.flights.at(-2), more = this.view.state.barrels === 1, pre = more ? 0.8 : 0.1; if (cam.waiting && last?.sim.done && last.sim.result?.hit) return; // two barrels: time for the second one before we look where the first one went, and if that was a hit, it is the one to look at
+    if (!this.mods.auto) cam.play({ shot: flat, sim, preroll: pre, animal: stage.prey, poseAt: t => stage.poseAt(f.t0 + t * 1000, performance.now() / 1000), who: id => { const q = stage.slotOf(id); return q?.model && { animal: q.model, poseAt: t => stage.poseAt(f.t0 + t * 1000, performance.now() / 1000, q.owner) }; }, onDone: () => { ui.caption(null); if (this.active) this.view.setVisible(true); } }), more ? setTimeout(() => { if (cam.active) ui.caption({ title: '', tone: 'hit' }); }, 820) : ui.caption({ title: '', tone: 'hit' });
   }
   /** The bullet has arrived somewhere. */
   report(f) {

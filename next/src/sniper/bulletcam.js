@@ -76,6 +76,8 @@ export function createBulletCam({ world, pipeline, camera, audio = null, ui = nu
     opts, focus, pass,
     /** Bullet cam owns the camera. False during the first 0.1 s after play(), while the shooter still sees his own muzzle flash. */
     get active() { return !!J && (performance.now() - t0) / 1000 >= J.preroll; },
+    /** Something is going to be shown, but not yet. */
+    get waiting() { return !!J && !api.active; },
     /**
      * shot, sim: from ballistics.js (sim may still be flying). poseAt(tSec): put the animal where it was at that bullet time; return the state it
      * applied and the bullet cam can also turn its head towards the bullet. final: the long version for everybody. preroll: seconds before the cut.

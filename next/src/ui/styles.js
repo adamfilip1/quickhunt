@@ -157,7 +157,7 @@ const CSS = `
 .fg-person .fg-i { font-size: 1.25em; color: var(--sage); }
 .fg-person.is-king > span:first-child .fg-i { color: #ffc83a; }
 .fg-person b { font: 600 max(16px, 23u)/1 var(--cond); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fg-person em { font-style: normal; color: var(--sage); }
+.fg-person em { font-style: normal; color: var(--sage); flex: 0 20 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fg-person .is-state { margin-left: auto; display: flex; align-items: center; gap: 7u; white-space: nowrap; }
 .fg-person .is-state .fg-i { font-size: 1em; color: var(--chalk); }
 .fg-person.is-dumb .is-state { color: var(--blaze); } .fg-person .fg-person__mic .fg-i { color: var(--sage); } .fg-person.is-dumb .fg-person__mic .fg-i { color: var(--blaze); }
